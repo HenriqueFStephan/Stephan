@@ -2,7 +2,7 @@
 
 The business number is +55 19 99591-4369. Meta's Cloud API sends a template,
 because the company starts the conversation. The template name is
-stephan_questionario, language pt_BR, and the named variable {{linkform}} is
+send_link_form, language pt_BR, and the named variable {{linkform}} is
 the full link. A named variable must be sent with its name. The wording to
 approve is in docs/MANUAL_STEPS.md. The tutorial video goes first, as the
 template stephan_video_forca_e_luz (pt_BR) with the video as its header
@@ -22,7 +22,7 @@ from app.services.invitation_video import video_link
 log = logging.getLogger(__name__)
 
 GRAPH_VERSION = "v26.0"
-TEMPLATE_NAME = "stephan_questionario"
+TEMPLATE_NAME = "send_link_form"
 TEMPLATE_LANG = "pt_BR"
 TEMPLATE_VARIABLE = "linkform"
 VIDEO_TEMPLATE_NAME = "stephan_video_forca_e_luz"

@@ -20,17 +20,16 @@ The number that sends is **+55 19 99591-4369**. The company does not choose a ch
 - [ ] Copy the **Phone number ID** from the API setup. It is a long numeric id. It is not +55 19 99591-4369, and it is not the id of the Meta app or of the business account. In the app, open WhatsApp, then API Setup, and copy the id shown under the sender number.
 - [ ] Create a permanent access token (a system user in Business Settings, with `whatsapp_business_messaging`). A token from the API explorer expires in about a day. Do not put this token in the Angular app.
 - [ ] Create a message template and wait until Meta marks it **Approved**.
-  - Name: `stephan_questionario`
+  - Name: `send_link_form`
   - Language: Portuguese (BR) — `pt_BR`
   - Category: Utility
   - Body, with a single named variable, `{{linkform}}`. The variable has text before it and text after it:
 
 ```
-Este é o seu link para o questionário das condições de trabalho.
-
+Stephan - Avaliação de Fatores Psicossociais de Risco
+Este é o seu link para o questionário das condições de trabalho:
 {{linkform}}
-
-O link é só seu. Não o reencaminhe.
+O link é só seu. Não o reencaminhe!
 ```
 
   - Sample value for `{{linkform}}`: `https://stephan.net.br/tool?t=exemplo`
