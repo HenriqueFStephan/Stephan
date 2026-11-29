@@ -16,6 +16,7 @@ import {
   InvitationUploadResult,
   ListQuote,
   ScheduledSend,
+  SendFormsRequest,
   SendFormsResult,
 } from '../../core/models';
 import {
@@ -99,7 +100,7 @@ export class CompanyComponent implements OnInit {
   accounts: CompanyAccount[] | null = null;
   accountsError = false;
   behalfSlug = '';
-  behalfAction: '' | 'place' | 'send' = '';
+  behalfAction: '' | 'place' | 'send' | 'form' = '';
   behalfFile: File | null = null;
   behalfSubmitting = false;
   behalfQuoting = false;
@@ -220,7 +221,7 @@ export class CompanyComponent implements OnInit {
     return this.companySlug === 'internal';
   }
 
-  openBehalf(account: CompanyAccount, action: 'place' | 'send'): void {
+  openBehalf(account: CompanyAccount, action: 'place' | 'send' | 'form'): void {
     if (this.behalfSlug === account.slug && this.behalfAction === action) {
       this.closeBehalf();
       return;
@@ -369,9 +370,7 @@ export class CompanyComponent implements OnInit {
       this.behalfSendErrorKey = problem;
       return;
     }
-    this.behalfSending = true;
-    this.behalfSendErrorKey = '';
-    const request =
+    const request: SendFormsRequest =
       this.behalfSendMode === 'now'
         ? { mode: 'now' as const }
         : {
@@ -379,6 +378,22 @@ export class CompanyComponent implements OnInit {
             video_at: new Date(this.behalfVideoAt).toISOString(),
             form_at: new Date(this.behalfSendTogether ? this.behalfVideoAt : this.behalfFormAt).toISOString(),
           };
+    this.submitBehalfSend(passage, slug, request);
+  }
+
+  /** The admin's form-only send: the form goes out now and no video goes before it. */
+  confirmBehalfFormOnly(): void {
+    const passage = this.readPassage();
+    const slug = this.behalfSlug;
+    if (!passage || !slug || this.behalfSending) {
+      return;
+    }
+    this.submitBehalfSend(passage, slug, { mode: 'form_now' });
+  }
+
+  private submitBehalfSend(passage: string, slug: string, request: SendFormsRequest): void {
+    this.behalfSending = true;
+    this.behalfSendErrorKey = '';
     this.api.sendCompanyAccountInvitations(passage, slug, request).subscribe({
       next: (result) => {
         this.behalfSending = false;
@@ -654,6 +669,8 @@ export class CompanyComponent implements OnInit {
         return 'company.inviteWhatsapp';
       case 'channels_not_configured':
         return 'company.inviteChannels';
+      case 'admin_only':
+        return 'company.sendFailed';
       case 'database_unavailable':
         return 'company.inviteUnreachable';
       default:

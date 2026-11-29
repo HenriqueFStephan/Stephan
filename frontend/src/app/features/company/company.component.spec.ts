@@ -542,6 +542,42 @@ describe('CompanyComponent', () => {
     expect(api.sendCompanyAccountInvitations).toHaveBeenCalledWith('clearance', 'cnpj-1', { mode: 'now' });
   });
 
+  it('lets the admin send only the form now, with no video', () => {
+    api.loginCompany.and.returnValue(
+      of({ success: true, passage: 'clearance', company_name: 'Uso interno', company_slug: 'internal' }),
+    );
+    api.getCompanyAccounts.and.returnValue(
+      of([{ slug: 'internal', name: 'Uso interno', username: 'admin', email: '', held: 3 }]),
+    );
+    api.sendCompanyAccountInvitations.and.returnValue(
+      of({ people: 3, video_at: null, form_at: '2026-11-29T18:00:00Z', immediate: true }),
+    );
+    const component = create();
+    fixture.detectChanges();
+    component.username = 'admin';
+    component.password = 'secret';
+    component.login();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const open = Array.from(root.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Enviar só o formulário agora'),
+    ) as HTMLButtonElement;
+    open.click();
+    fixture.detectChanges();
+    expect(api.sendCompanyAccountInvitations).not.toHaveBeenCalled();
+
+    const panel = root.querySelector('.accounts__panel') as HTMLElement;
+    expect(panel.textContent).toContain('sem o vídeo');
+    const confirm = Array.from(panel.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Enviar o formulário agora'),
+    ) as HTMLButtonElement;
+    confirm.click();
+    fixture.detectChanges();
+    expect(api.sendCompanyAccountInvitations).toHaveBeenCalledWith('clearance', 'internal', { mode: 'form_now' });
+    expect(panel.textContent).toContain('sem vídeo');
+  });
+
   it('hides the company list from a company login', () => {
     api.loginCompany.and.returnValue(
       of({ success: true, passage: 'clearance', company_name: 'HSE-IT', company_slug: 'hse-it' }),

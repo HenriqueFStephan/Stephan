@@ -332,24 +332,32 @@ def release_invitations(
     video_at: datetime | None = None,
     form_at: datetime | None = None,
     now: datetime | None = None,
+    with_video: bool = True,
 ) -> dict[str, Any]:
     """Choose when the held addresses get the video and the form.
 
     Nothing leaves here. The send step (process_due) picks each message up when
     its time comes. None means now. The video may be days ahead. The form is
     never earlier than the video, and it only goes after the video has gone.
+
+    with_video=False is the admin's form-only send: no video is stored for these
+    people, the form is due now, and the video file does not have to exist.
     """
     moment = now or datetime.now(timezone.utc)
-    video_when = _aware(video_at) if video_at is not None else moment
-    form_when = _aware(form_at) if form_at is not None else video_when
-    if video_when < moment:
-        video_when = moment
-    if form_when < video_when:
-        raise BadSchedule("form_before_video")
-    if form_when > moment + MAX_SCHEDULE_AHEAD or video_when > moment + MAX_SCHEDULE_AHEAD:
-        raise BadSchedule("too_far")
-    if not video_ready():
-        raise VideoNotConfigured()
+    if with_video:
+        video_when: datetime | None = _aware(video_at) if video_at is not None else moment
+        form_when = _aware(form_at) if form_at is not None else video_when
+        if video_when < moment:
+            video_when = moment
+        if form_when < video_when:
+            raise BadSchedule("form_before_video")
+        if form_when > moment + MAX_SCHEDULE_AHEAD or video_when > moment + MAX_SCHEDULE_AHEAD:
+            raise BadSchedule("too_far")
+        if not video_ready():
+            raise VideoNotConfigured()
+    else:
+        video_when = None
+        form_when = moment
     ensure_open_round(conn, company_id)
     _company_id, round_id, _label = _open_round(conn, company_id)
     channels = {
@@ -376,9 +384,9 @@ def release_invitations(
     conn.commit()
     return {
         "people": people,
-        "video_at": video_when.isoformat(),
+        "video_at": video_when.isoformat() if video_when is not None else None,
         "form_at": form_when.isoformat(),
-        "immediate": video_when <= moment + timedelta(seconds=1),
+        "immediate": (video_when or form_when) <= moment + timedelta(seconds=1),
     }
 
 

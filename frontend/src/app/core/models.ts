@@ -212,14 +212,15 @@ export interface InvitationRoster {
 }
 
 export interface SendFormsRequest {
-  mode: 'now' | 'schedule';
+  /** form_now sends the form alone, right away. Only the admin routes accept it. */
+  mode: 'now' | 'schedule' | 'form_now';
   video_at?: string;
   form_at?: string;
 }
 
 export interface SendFormsResult {
   people: number;
-  video_at: string;
+  video_at: string | null;
   form_at: string;
   immediate: boolean;
 }

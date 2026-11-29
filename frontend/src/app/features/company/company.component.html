@@ -64,6 +64,9 @@
               <button type="button" class="button" (click)="openBehalf(account, 'send')">
                 {{ 'company.accountsSend' | t }}
               </button>
+              <button type="button" class="button" (click)="openBehalf(account, 'form')">
+                {{ 'company.accountsFormOnly' | t }}
+              </button>
             </div>
           </div>
 
@@ -219,6 +222,31 @@
                         form: stamp(behalfSendResult.form_at)
                       }
                 }}
+              </p>
+            </div>
+          </div>
+
+          <div class="accounts__panel" *ngIf="behalfSlug === account.slug && behalfAction === 'form'">
+            <div class="pay send">
+              <h3>{{ 'company.formOnlyTitle' | t }}</h3>
+              <p>{{ 'company.sendHeld' | t:{ count: account.held } }}</p>
+              <p class="note">{{ 'company.formOnlyNote' | t }}</p>
+              <p class="error" *ngIf="behalfSendErrorKey" role="alert">{{ behalfSendErrorKey | t }}</p>
+              <div class="pay__actions">
+                <button
+                  type="button"
+                  class="button"
+                  [disabled]="behalfSending || !!behalfSendResult"
+                  (click)="confirmBehalfFormOnly()"
+                >
+                  {{ (behalfSending ? 'company.sendSaving' : 'company.formOnlyConfirm') | t }}
+                </button>
+                <button type="button" class="pay__skip" [disabled]="behalfSending" (click)="closeBehalf()">
+                  {{ 'company.sendCancel' | t }}
+                </button>
+              </div>
+              <p class="note" *ngIf="behalfSendResult">
+                {{ 'company.formOnlyDone' | t:{ count: behalfSendResult.people } }}
               </p>
             </div>
           </div>

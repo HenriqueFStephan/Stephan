@@ -453,16 +453,20 @@ class InvitationRoster(BaseModel):
 
 
 class SendFormsRequest(BaseModel):
-    """now sends the video and the form at once. schedule needs both times, with their offset."""
+    """now sends the video and the form at once. schedule needs both times, with their offset.
 
-    mode: Literal["now", "schedule"]
+    form_now sends only the form, right away, with no video. The admin routes accept it and a
+    company's own route does not.
+    """
+
+    mode: Literal["now", "schedule", "form_now"]
     video_at: datetime | None = None
     form_at: datetime | None = None
 
 
 class SendFormsResult(BaseModel):
     people: int
-    video_at: str
+    video_at: str | None = None
     form_at: str
     immediate: bool
 

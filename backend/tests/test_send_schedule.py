@@ -202,6 +202,40 @@ def test_now_makes_both_due_immediately(signed_in, outbox):
     assert ("form", email) not in outbox.events
 
 
+def test_the_admin_can_send_only_the_form_now_with_no_video(signed_in, outbox, monkeypatch):
+    client, headers, internal = signed_in
+    email = f"pytest-{uuid4().hex}@example.com"
+    _save_list(client, headers, email)
+    # The video file is not needed for a form-only send.
+    monkeypatch.setattr("app.services.campaign_store.video_ready", lambda settings=None: False)
+    released = client.post(
+        "/api/v1/company/accounts/internal/invitations/send",
+        headers=headers,
+        json={"mode": "form_now"},
+    )
+    assert released.status_code == 200, released.text
+    assert released.json()["immediate"] is True
+    assert released.json()["video_at"] is None
+    assert released.json()["people"] >= 1
+    row = _row(email)
+    assert row["video_due_at"] is None and row["form_due_at"] is not None
+    with connect() as conn:
+        process_due(conn, company_id=internal)
+    assert outbox.events == [("form", email)]
+    row = _row(email)
+    assert row["sent_at"] is not None and row["video_sent_at"] is None
+
+
+def test_a_company_cannot_ask_for_the_form_without_the_video(signed_in, outbox):
+    client, headers, _internal = signed_in
+    email = f"pytest-{uuid4().hex}@example.com"
+    _save_list(client, headers, email)
+    refused = client.post("/api/v1/company/invitations/send", headers=headers, json={"mode": "form_now"})
+    assert refused.status_code == 403
+    assert refused.json()["detail"]["code"] == "admin_only"
+    assert _row(email)["form_due_at"] is None
+
+
 def test_a_second_send_has_nothing_left_to_release(signed_in, outbox):
     client, headers, _internal = signed_in
     email = f"pytest-{uuid4().hex}@example.com"

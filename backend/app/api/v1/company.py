@@ -322,8 +322,18 @@ def _upload_for(
     return InvitationUploadResult.model_validate(stored)
 
 
-def _send_for(company_id, body: SendFormsRequest, background: BackgroundTasks) -> SendFormsResult:
-    """Choose when this company's saved addresses get the video and the form."""
+def _send_for(
+    company_id,
+    body: SendFormsRequest,
+    background: BackgroundTasks,
+    admin: bool = False,
+) -> SendFormsResult:
+    """Choose when this company's saved addresses get the video and the form.
+
+    Only an admin route may ask for form_now: the form alone, right away, with no video.
+    """
+    if body.mode == "form_now" and not admin:
+        raise HTTPException(status_code=403, detail={"code": "admin_only"})
     if body.mode == "schedule":
         for value in (body.video_at, body.form_at):
             if value is None or value.tzinfo is None:
@@ -333,6 +343,8 @@ def _send_for(company_id, body: SendFormsRequest, background: BackgroundTasks) -
             ensure_schema(conn)
             if body.mode == "now":
                 result = release_invitations(conn, company_id)
+            elif body.mode == "form_now":
+                result = release_invitations(conn, company_id, with_video=False)
             else:
                 result = release_invitations(conn, company_id, body.video_at, body.form_at)
     except DatabaseUnavailable as exc:
@@ -413,14 +425,17 @@ def send_account_invitations(
     background: BackgroundTasks,
     _session: CompanySession = Depends(require_internal),
 ) -> SendFormsResult:
-    """Send the video and the form for addresses held on that company."""
+    """Send the video and the form for addresses held on that company.
+
+    The body may also be {"mode": "form_now"}: the form alone, immediately, with no video.
+    """
     try:
         with connect() as conn:
             ensure_schema(conn)
             company_id, _slug = _company_by_slug(conn, slug)
     except DatabaseUnavailable as exc:
         raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from exc
-    return _send_for(company_id, body, background)
+    return _send_for(company_id, body, background, admin=True)
 
 
 @router.post("/invitations/quote", response_model=ListQuote)
