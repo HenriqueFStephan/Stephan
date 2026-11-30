@@ -103,6 +103,14 @@
               <button type="button" class="button" (click)="openBehalf(account, 'form')">
                 {{ 'company.accountsFormOnly' | t }}
               </button>
+              <button
+                type="button"
+                class="button"
+                [disabled]="!!downloading"
+                (click)="downloadAccountResults(account)"
+              >
+                {{ (downloading === account.slug ? 'company.downloading' : 'company.accountsDownload') | t }}
+              </button>
             </div>
           </div>
 
@@ -503,6 +511,21 @@
         </button>
       </div>
       <p class="error" *ngIf="statsErrorKey" role="alert">{{ statsErrorKey | t }}</p>
+      <div class="downloads" *ngIf="rounds?.length">
+        <button
+          type="button"
+          class="button"
+          [disabled]="!!downloading || !selectedRound"
+          (click)="downloadResults('round')"
+        >
+          {{ (downloading === 'round' ? 'company.downloading' : 'company.downloadRound') | t }}
+        </button>
+        <button type="button" class="button" [disabled]="!!downloading" (click)="downloadResults('all')">
+          {{ (downloading === 'all' ? 'company.downloading' : 'company.downloadAll') | t }}
+        </button>
+        <p class="note">{{ 'company.downloadNote' | t }}</p>
+      </div>
+      <p class="error" *ngIf="downloadErrorKey" role="alert">{{ downloadErrorKey | t }}</p>
       <div class="table-wrap" *ngIf="rounds?.length">
         <table>
           <thead>

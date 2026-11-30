@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
@@ -98,6 +98,26 @@ export class ApiService {
     return this.http.get<CompanyOverview>(`${this.base}/company/overview`, {
       headers: new HttpHeaders({ 'X-Company-Token': passage }),
       params: section ? { round, section } : { round },
+    });
+  }
+
+  /** The company's own results as a workbook. No `round` is every round in one file. */
+  downloadCompanyResults(passage: string, lang: string, round?: string): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.base}/company/results/export`, {
+      headers: new HttpHeaders({ 'X-Company-Token': passage }),
+      params: round ? { round, lang } : { lang },
+      observe: 'response',
+      responseType: 'blob',
+    });
+  }
+
+  /** The internal account downloads every round of one company. */
+  downloadAccountResults(passage: string, slug: string, lang: string): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.base}/company/accounts/${encodeURIComponent(slug)}/results/export`, {
+      headers: new HttpHeaders({ 'X-Company-Token': passage }),
+      params: { lang },
+      observe: 'response',
+      responseType: 'blob',
     });
   }
 

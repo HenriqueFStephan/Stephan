@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -34,6 +34,12 @@ import {
 const PASSAGE_KEY = 'stephan-company-passage';
 const COMPANY_NAME_KEY = 'stephan-company-name';
 const COMPANY_SLUG_KEY = 'stephan-company-slug';
+
+/** The name the server gave the workbook, kept to plain characters. */
+function fileNameOf(disposition: string | null): string {
+  const match = /filename="?([A-Za-z0-9._-]+\.xlsx)"?/.exec(disposition ?? '');
+  return match ? match[1] : 'results.xlsx';
+}
 
 interface DayBar {
   x: number;
@@ -128,6 +134,9 @@ export class CompanyComponent implements OnInit {
   statsSection = '';
   statsLoading = false;
   statsErrorKey = '';
+  /** Which download is running: 'round', 'all', or the slug of the account the admin picked. */
+  downloading = '';
+  downloadErrorKey = '';
   private statsRequest = 0;
   alphaOpen = false;
   reading: (typeof this.readings)[number]['id'] = 'dimensions';
@@ -215,6 +224,8 @@ export class CompanyComponent implements OnInit {
     this.statsSection = '';
     this.statsLoading = false;
     this.statsErrorKey = '';
+    this.downloading = '';
+    this.downloadErrorKey = '';
     this.alphaOpen = false;
     this.phase = 'login';
   }
@@ -901,6 +912,73 @@ export class CompanyComponent implements OnInit {
     }
     this.selectedSection = name;
     this.showRoundStats(true);
+  }
+
+  /** The group figures as a workbook: the picked round, or every round in one file. */
+  downloadResults(scope: 'round' | 'all'): void {
+    const passage = this.readPassage();
+    if (!passage || this.downloading || (scope === 'round' && !this.selectedRound)) {
+      return;
+    }
+    this.startDownload(scope);
+    this.api
+      .downloadCompanyResults(passage, this.i18n.lang(), scope === 'round' ? this.selectedRound : undefined)
+      .subscribe(this.downloadObserver());
+  }
+
+  /** The internal account: every round of one company. */
+  downloadAccountResults(account: CompanyAccount): void {
+    const passage = this.readPassage();
+    if (!passage || this.downloading) {
+      return;
+    }
+    this.startDownload(account.slug);
+    this.api.downloadAccountResults(passage, account.slug, this.i18n.lang()).subscribe(this.downloadObserver());
+  }
+
+  private startDownload(what: string): void {
+    this.downloading = what;
+    this.downloadErrorKey = '';
+  }
+
+  private downloadObserver(): { next: (response: HttpResponse<Blob>) => void; error: (err: HttpErrorResponse) => void } {
+    return {
+      next: (response) => {
+        this.downloading = '';
+        const blob = response.body;
+        if (!blob) {
+          this.downloadErrorKey = 'company.downloadFailed';
+          return;
+        }
+        this.saveFile(blob, fileNameOf(response.headers.get('Content-Disposition')));
+      },
+      error: (err: HttpErrorResponse) => {
+        this.downloading = '';
+        if (err.status === 401) {
+          this.logout();
+          return;
+        }
+        this.downloadErrorKey =
+          err.status === 404
+            ? 'company.statsMissing'
+            : err.status === 0 || err.status === 503
+              ? 'company.unreachable'
+              : 'company.downloadFailed';
+      },
+    };
+  }
+
+  /** Hands the file to the browser as a normal download. Kept apart so a spec can watch it. */
+  protected saveFile(blob: Blob, name: string): void {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   statsVisible(): boolean {

@@ -38,4 +38,6 @@ def configure_cors(app) -> None:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        # The page reads the file name the server chose for a results download.
+        expose_headers=["Content-Disposition"],
     )

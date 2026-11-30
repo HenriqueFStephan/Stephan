@@ -9,7 +9,7 @@ import logging
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
 
 from app.db.session import DatabaseUnavailable, connect, ensure_schema
 from app.models.schemas import (
@@ -66,6 +66,7 @@ from app.services.company_accounts import (
     session_from_passage,
 )
 from app.services.company_overview import UnknownSection, overview_for_round
+from app.services.results_export import UnknownRound, export_results
 from app.services.invitation_file import InvitationFileError, parse_invitation_file
 from app.services.invitation_mail import MailDeliveryError, MailNotConfigured
 from app.services.invitation_whatsapp import (
@@ -227,6 +228,59 @@ def company_overview(
     if overview is None:
         raise HTTPException(status_code=404, detail={"code": "unknown_round"})
     return CompanyOverview.model_validate(overview)
+
+
+XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _results_download(
+    company_id,
+    slug: str,
+    name: str,
+    round_label: str | None,
+    lang: str,
+) -> Response:
+    """The group figures of one round, or of every round, as an Excel file.
+
+    Aggregate only: the workbook has no address, token, or single answer.
+    """
+    try:
+        with connect() as conn:
+            ensure_schema(conn)
+            data, filename = export_results(
+                conn,
+                company_id,
+                slug,
+                name,
+                round_label.strip() if round_label is not None else None,
+                lang,
+            )
+    except DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from exc
+    except UnknownRound as exc:
+        raise HTTPException(status_code=404, detail={"code": "unknown_round"}) from exc
+    return Response(
+        content=data,
+        media_type=XLSX_TYPE,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get("/results/export")
+def export_company_results(
+    round_label: Annotated[str | None, Query(alias="round", min_length=1, max_length=120)] = None,
+    lang: Annotated[str, Query(pattern="^(pt-BR|en)$")] = "pt-BR",
+    session: CompanySession = Depends(require_company_token),
+) -> Response:
+    """Download the signed-in company's results. Without `round`, every round in one file.
+
+    A label the company does not have is 404 `unknown_round`, another company's included.
+    """
+    return _results_download(session.company_id, session.slug, session.name, round_label, lang)
 
 
 @router.get("/invitations", response_model=InvitationRoster)
@@ -391,6 +445,25 @@ def company_account_list(_session: CompanySession = Depends(require_internal)) -
     except DatabaseUnavailable as exc:
         raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from exc
     return [CompanyAccountRow.model_validate(row) for row in rows]
+
+
+@router.get("/accounts/{slug}/results/export")
+def export_account_results(
+    slug: str,
+    round_label: Annotated[str | None, Query(alias="round", min_length=1, max_length=120)] = None,
+    lang: Annotated[str, Query(pattern="^(pt-BR|en)$")] = "pt-BR",
+    _session: CompanySession = Depends(require_internal),
+) -> Response:
+    """The internal account downloads the results of any company, in the same shape."""
+    try:
+        with connect() as conn:
+            ensure_schema(conn)
+            row = conn.execute("SELECT id, slug, name FROM companies WHERE slug = %s", (slug,)).fetchone()
+    except DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from exc
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "company_not_found"})
+    return _results_download(row["id"], row["slug"], row["name"], round_label, lang)
 
 
 @router.post("/accounts/{slug}/invitations/quote", response_model=ListQuote)

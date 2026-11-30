@@ -1,7 +1,7 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { I18nService } from '../../core/i18n';
@@ -26,6 +26,9 @@ const overview: CompanyOverview = {
   bands: [{ id: 'demands', urgent: 40, improve: 30, good: 20, maintain: 10 }],
 };
 
+// A download that never answers, to see the buttons while it runs.
+const NEVER_RESPONDS = new Observable<HttpResponse<Blob>>(() => undefined);
+
 describe('CompanyComponent', () => {
   let fixture: ComponentFixture<CompanyComponent>;
   let api: jasmine.SpyObj<ApiService>;
@@ -40,6 +43,8 @@ describe('CompanyComponent', () => {
       'retryCompanyInvitations',
       'sendCompanyInvitations',
       'getCompanyAccounts',
+      'downloadCompanyResults',
+      'downloadAccountResults',
       'quoteCompanyAccountInvitations',
       'uploadCompanyAccountInvitations',
       'sendCompanyAccountInvitations',
@@ -751,6 +756,122 @@ describe('CompanyComponent', () => {
         expect(component.selectedSection).toBe('');
         expect(root.textContent).toContain('Essa seção não existe nesta rodada.');
       });
+    });
+  });
+
+  describe('downloading the results', () => {
+    function file(name: string): HttpResponse<Blob> {
+      return new HttpResponse({
+        body: new Blob(['x']),
+        headers: new HttpHeaders({ 'Content-Disposition': `attachment; filename="${name}"` }),
+      });
+    }
+
+    function signIn(slug: string): CompanyComponent {
+      api.loginCompany.and.returnValue(
+        of({ success: true, passage: 'clearance', company_name: 'Empresa', company_slug: slug }),
+      );
+      const component = create();
+      fixture.detectChanges();
+      component.username = 'someone';
+      component.password = 'secret';
+      component.login();
+      fixture.detectChanges();
+      return component;
+    }
+
+    function button(text: string): HTMLButtonElement | undefined {
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find((item) =>
+        item.textContent?.includes(text),
+      ) as HTMLButtonElement | undefined;
+    }
+
+    it('downloads the picked round, or all rounds, under the name the server gave', () => {
+      const component = signIn('hse-it');
+      const saved = spyOn(component as any, 'saveFile');
+      api.downloadCompanyResults.and.returnValue(of(file('resultados-hse-it-rodada-1.xlsx')));
+
+      button('Baixar esta rodada')!.click();
+      expect(api.downloadCompanyResults).toHaveBeenCalledWith('clearance', 'pt-BR', 'rodada-1');
+      expect(saved.calls.mostRecent().args[1]).toBe('resultados-hse-it-rodada-1.xlsx');
+
+      api.downloadCompanyResults.and.returnValue(of(file('resultados-hse-it-todas-as-rodadas.xlsx')));
+      button('Baixar todas as rodadas')!.click();
+      expect(api.downloadCompanyResults).toHaveBeenCalledWith('clearance', 'pt-BR', undefined);
+      expect(saved.calls.mostRecent().args[1]).toBe('resultados-hse-it-todas-as-rodadas.xlsx');
+      expect(component.downloading).toBe('');
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Não traz nomes, contatos nem respostas individuais');
+    });
+
+    it('asks in the language of the page and falls back to a plain name', () => {
+      const component = signIn('hse-it');
+      const saved = spyOn(component as any, 'saveFile');
+      TestBed.inject(I18nService).setLang('en');
+      fixture.detectChanges();
+      api.downloadCompanyResults.and.returnValue(of(new HttpResponse({ body: new Blob(['x']) })));
+      button('Download this round')!.click();
+      expect(api.downloadCompanyResults).toHaveBeenCalledWith('clearance', 'en', 'rodada-1');
+      expect(saved.calls.mostRecent().args[1]).toBe('results.xlsx');
+    });
+
+    it('keeps a hostile file name from reaching the download', () => {
+      const component = signIn('hse-it');
+      const saved = spyOn(component as any, 'saveFile');
+      api.downloadCompanyResults.and.returnValue(of(file('..\\evil"; x.exe')));
+      component.downloadResults('all');
+      expect(saved.calls.mostRecent().args[1]).toBe('results.xlsx');
+    });
+
+    it('explains a missing round, an unreachable server, and signs out on 401', () => {
+      const component = signIn('hse-it');
+      const saved = spyOn(component as any, 'saveFile');
+      const root = fixture.nativeElement as HTMLElement;
+
+      api.downloadCompanyResults.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      component.downloadResults('round');
+      fixture.detectChanges();
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Essa rodada não está mais disponível.');
+
+      api.downloadCompanyResults.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      component.downloadResults('all');
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Não foi possível gerar o arquivo agora');
+      expect(saved).not.toHaveBeenCalled();
+      expect(component.downloading).toBe('');
+
+      api.downloadCompanyResults.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+      component.downloadResults('all');
+      expect(sessionStorage.getItem(PASSAGE_KEY)).toBeNull();
+    });
+
+    it('does not start a second download while one is running', () => {
+      const component = signIn('hse-it');
+      api.downloadCompanyResults.and.returnValue(NEVER_RESPONDS);
+      component.downloadResults('all');
+      expect(component.downloading).toBe('all');
+      component.downloadResults('round');
+      expect(api.downloadCompanyResults).toHaveBeenCalledTimes(1);
+      fixture.detectChanges();
+      expect(button('Preparando o arquivo')).toBeDefined();
+      expect(button('Baixar esta rodada')!.disabled).toBeTrue();
+    });
+
+    it('lets the admin download any company, and a company login has no such button', () => {
+      api.getCompanyAccounts.and.returnValue(
+        of([{ slug: 'cnpj-1', name: 'Acme Ltda', username: 'a@acme.com', email: 'a@acme.com', held: 3 }]),
+      );
+      const admin = signIn('internal');
+      const saved = spyOn(admin as any, 'saveFile');
+      api.downloadAccountResults.and.returnValue(of(file('resultados-cnpj-1-todas-as-rodadas.xlsx')));
+      button('Baixar resultados')!.click();
+      expect(api.downloadAccountResults).toHaveBeenCalledWith('clearance', 'cnpj-1', 'pt-BR');
+      expect(saved.calls.mostRecent().args[1]).toBe('resultados-cnpj-1-todas-as-rodadas.xlsx');
+
+      fixture.destroy();
+      api.getCompanyAccounts.calls.reset();
+      signIn('hse-it');
+      expect(button('Baixar resultados')).toBeUndefined();
     });
   });
 

@@ -47,6 +47,22 @@ All of these are group figures. None of them is an individual report or a risk i
 5. **Responses across the weeks.** How many forms were submitted in each week of the wave.
 6. **By section.** When the company's list had `[Section]` rows (see `docs/TOOL.md`), a Section picker appears above the charts. "Whole company" is the default and is every answer, sectioned or not. Choosing a section redraws everything above (alpha, conditions by factor, where the group sits, the weeks) with only the answers that came through that section's links. The API is `GET /company/overview?round=…&section=…`. The answer carries `section` (the filter in use) and `sections` (`id`, `invited`, `respondents` for every section of the round, always the whole round so the picker stays). A name the round does not have is `404 unknown_section`. A company with no sections sees no picker and nothing else changes. "By area" is a different split: it is still the Anexo B sector code and is separate from sections.
 
+### Download the results
+
+Under **Rodadas** the company has two buttons: **Download this round** (the round picked in the list) and **Download all rounds**. Each gives one Excel file (`.xlsx`) in the language of the page (`pt-BR` or `en`). The admin (`internal`) has the same two buttons for its own rounds, and a **Download results** button on each company in the accounts list that gives that company's rounds, all of them in one file.
+
+The API is `GET /company/results/export?round=…&lang=…` (the signed-in company; no `round` is every round) and `GET /company/accounts/{slug}/results/export` (admin only, `403 not_admin` for anyone else, `404 company_not_found`). A round label the company does not have is `404 unknown_round`, and that includes another company's label. The response is an attachment named `resultados-<company>-<round>.xlsx` (or `results-<company>-all-rounds.xlsx`). It is sent `no-store`. The page calls it with the `X-Company-Token` header and saves the file from the response, so the passage never goes in a URL.
+
+The workbook is built in `backend/app/services/results_export.py` from the same numbers as the page (`overview_for_round`), so a figure in the file is the figure on screen:
+
+- **Rodadas**: opening and closing dates (or "open"), invited, percent responded, percent waiting, date of the latest response, and the number of complete forms.
+- **Resultados**: for each round, the whole company and then each section: the 35 questions together and the seven scales, with alpha, group mean, and how many people sit in each band (p20, p50, p80). Numbers are real numeric cells, so Excel in any locale sums and charts them.
+- **Seções**: only if the round has sections. Invited and respondents per section.
+- **Dias**: forms submitted per day.
+- **Leia-me**: what the file is and how to read the bands.
+
+It carries nothing that leads to a person: no name, address, phone, token, link, invitation id, or single answer, and the same aggregate rule as the page applies. Section names come from the company's own file, so every text cell is written as text, never as a formula (a section called `=HYPERLINK(...)` stays a label). A section with few people is exported as it is shown on the page. The minimum group size is still an open decision (`TODO(minimum group size)` in `company_overview.py`); when it is set, apply it to the page and to this file together.
+
 The reference bands come from the HSE Management Standards Analysis Tool (136 organisations). They describe a position against that benchmark. They are not a diagnosis.
 
 ### Cronbach’s alpha in this test

@@ -18,6 +18,7 @@
 | `backend/app/db/schema.sql` | PostgreSQL schema for the HSE campaign. |
 | `docs/TOOL.md` | `/tool` campaign: anonymity, upload formats, local and Lightsail PostgreSQL. |
 | `docs/COMPANY_PORTAL.md` | Demo account, simulated forms, and the plan for real data. |
+| `backend/app/services/results_export.py` | The Excel download of a round or of all rounds (`GET /company/results/export`, admin per company at `/company/accounts/{slug}/results/export`). Aggregate only, built on `overview_for_round`, formula-safe text cells. See `docs/COMPANY_PORTAL.md`. |
 | `backend/app/core/config.py` | Settings from `debt.txt` / `backend/.env`. |
 | `netlify.toml` | Frontend build and `/api/v1` proxy. |
 | `render.yaml` | API service. |
