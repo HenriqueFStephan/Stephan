@@ -6,7 +6,7 @@ from app.services.invitation_mail import build_invitation_message, smtp_ready
 
 def test_message_is_only_the_link(monkeypatch):
     monkeypatch.setenv("PUBLIC_APP_URL", "http://localhost:4200")
-    monkeypatch.setenv("SMTP_FROM", "lista@example.com")
+    monkeypatch.setenv("SMTP_FROM", "envio@stephan.net.br")
     monkeypatch.setenv("SMTP_USERNAME", "lista@example.com")
     get_settings.cache_clear()
     message = build_invitation_message("pessoa@example.com", "token-1")
@@ -14,7 +14,7 @@ def test_message_is_only_the_link(monkeypatch):
     plain = message.get_body(preferencelist=("plain",)).get_content()
     html = message.get_body(preferencelist=("html",)).get_content()
     assert message["To"] == "pessoa@example.com"
-    assert message["From"] == "lista@example.com"
+    assert message["From"] == "envio@stephan.net.br"
     assert message["Subject"] == "Stephan — link para o questionário"
     assert link in plain
     assert f'href="{link}"' in html

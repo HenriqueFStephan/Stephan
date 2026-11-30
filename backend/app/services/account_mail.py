@@ -25,7 +25,8 @@ def reset_link(token: str, settings: Settings | None = None) -> str:
 
 
 def build_confirmation_message(recipient: str, token: str, settings: Settings | None = None) -> EmailMessage:
-    link = confirmation_link(token, settings)
+    current = settings or get_settings()
+    link = confirmation_link(token, current)
     return _message(
         recipient,
         "Stephan — confirme o cadastro",
@@ -36,6 +37,7 @@ def build_confirmation_message(recipient: str, token: str, settings: Settings | 
         "Confirmar o cadastro",
         link,
         settings,
+        sender=(current.smtp_from_confirm or "").strip(),
     )
 
 

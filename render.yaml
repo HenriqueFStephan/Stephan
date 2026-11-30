@@ -31,13 +31,17 @@ services:
       - key: AUTHOR_NAME
         value: Stephan
       - key: SMTP_HOST
-        value: smtp.gmail.com
+        value: smtppro.zoho.com
       - key: SMTP_PORT
-        value: "587"
+        value: "465"
       - key: SMTP_USERNAME
         sync: false
       - key: SMTP_FROM
-        sync: false
+        value: envio@stephan.net.br
+      - key: SMTP_FROM_RESET
+        value: senha@stephan.net.br
+      - key: SMTP_FROM_CONFIRM
+        value: confmail@stephan.net.br
       - key: SMTP_PASSWORD
         sync: false
       - key: CONSULTING_NOTIFY_TO

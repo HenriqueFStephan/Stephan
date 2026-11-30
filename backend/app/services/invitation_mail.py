@@ -92,11 +92,7 @@ def deliver_invitations(
     if not smtp_ready(current):
         raise MailNotConfigured()
     try:
-        smtp = smtplib.SMTP(current.smtp_host, current.smtp_port, timeout=30)
-        smtp.ehlo()
-        smtp.starttls()
-        smtp.ehlo()
-        smtp.login(current.smtp_username, _password(current))
+        smtp = _open_smtp(current)
     except Exception as exc:
         log.warning("invitation mail could not sign in: %s", type(exc).__name__)
         raise MailDeliveryError() from exc
@@ -131,11 +127,7 @@ def notify_consulting(subject: str, body: str) -> bool:
     message["To"] = recipient
     message.set_content(body)
     try:
-        smtp = smtplib.SMTP(current.smtp_host, current.smtp_port, timeout=30)
-        smtp.ehlo()
-        smtp.starttls()
-        smtp.ehlo()
-        smtp.login(current.smtp_username, _password(current))
+        smtp = _open_smtp(current)
         smtp.send_message(message)
         smtp.quit()
     except Exception as exc:
@@ -165,11 +157,7 @@ def deliver_one(message: EmailMessage) -> None:
     if not smtp_ready(current):
         raise MailNotConfigured()
     try:
-        smtp = smtplib.SMTP(current.smtp_host, current.smtp_port, timeout=30)
-        smtp.ehlo()
-        smtp.starttls()
-        smtp.ehlo()
-        smtp.login(current.smtp_username, _password(current))
+        smtp = _open_smtp(current)
     except Exception as exc:
         log.warning("account mail could not sign in: %s", type(exc).__name__)
         raise MailDeliveryError() from exc
@@ -183,6 +171,20 @@ def deliver_one(message: EmailMessage) -> None:
             smtp.quit()
         except Exception:
             pass
+
+
+def _open_smtp(current: Settings) -> smtplib.SMTP:
+    """Port 465 is implicit SSL. Other ports, including 587, upgrade with STARTTLS."""
+    if current.smtp_port == 465:
+        smtp: smtplib.SMTP = smtplib.SMTP_SSL(current.smtp_host, current.smtp_port, timeout=30)
+        smtp.ehlo()
+    else:
+        smtp = smtplib.SMTP(current.smtp_host, current.smtp_port, timeout=30)
+        smtp.ehlo()
+        smtp.starttls()
+        smtp.ehlo()
+    smtp.login(current.smtp_username, _password(current))
+    return smtp
 
 
 def _password(settings: Settings) -> str:
