@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-23T18:43:17.765973+00:00",
+  "updated_at": "2026-11-30T06:57:18.353378+00:00",
   "notes": "Sources already posted in weekly law-report issues. The weekly report skips these DOIs and URLs.",
   "papers": [
     {
@@ -903,6 +903,127 @@
       "published": "2026-11-15",
       "category": "methods",
       "first_seen": "2026-11-23"
+    },
+    {
+      "title": "Guia de Transparência e Proteção de Dados Pessoais no âmbito do Poder Executivo Federal",
+      "url": "https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-transparencia-e-protecao-de-dados.pdf",
+      "doi": "",
+      "journal": "Agência Nacional de Proteção de Dados / Controladoria-Geral da União",
+      "authors": "ANPD et al.",
+      "year": 2026,
+      "published": "2026-11-25",
+      "category": "anonymity-lgpd",
+      "first_seen": "2026-11-30"
+    },
+    {
+      "title": "Occupational risk factors contributing to work-related sleep disorders: a systematic review",
+      "url": "https://doi.org/10.1186/s12889-026-30264-5",
+      "doi": "10.1186/s12889-026-30264-5",
+      "journal": "BMC Public Health",
+      "authors": "Darvishi et al.",
+      "year": 2026,
+      "published": "2026-11-27",
+      "category": "psychosocial",
+      "first_seen": "2026-11-30"
+    },
+    {
+      "title": "Psychosocial hazards as organizational contributors to fatal construction accidents: evidence from 41 official accident investigation reports",
+      "url": "https://doi.org/10.1080/10803548.2026.2762700",
+      "doi": "10.1080/10803548.2026.2762700",
+      "journal": "International Journal of Occupational Safety and Ergonomics",
+      "authors": "Gonçalves Filho et al.",
+      "year": 2026,
+      "published": "2026-11-27",
+      "category": "inspection",
+      "first_seen": "2026-11-30"
+    },
+    {
+      "title": "Work Stress and Cardiovascular Diseases: Current Evidence and Implications",
+      "url": "https://doi.org/10.1007/s11886-026-02453-6",
+      "doi": "10.1007/s11886-026-02453-6",
+      "journal": "Current Cardiology Reports",
+      "authors": "Siegrist et al.",
+      "year": 2026,
+      "published": "2026-11-26",
+      "category": "psychosocial",
+      "first_seen": "2026-11-30"
+    },
+    {
+      "title": "Psychological occupational risk profiles are associated with training injury history and training safety-related characteristics among fire and rescue personnel",
+      "url": "https://doi.org/10.1038/s41598-026-80457-6",
+      "doi": "10.1038/s41598-026-80457-6",
+      "journal": "Scientific Reports",
+      "authors": "Yao et al.",
+      "year": 2026,
+      "published": "2026-11-24",
+      "category": "methods",
+      "first_seen": "2026-11-30"
+    },
+    {
+      "title": "Occupational burnout among ophthalmologists: A systematic review and meta-analysis",
+      "url": "https://doi.org/10.1016/j.survophthal.2026.11.001",
+      "doi": "10.1016/j.survophthal.2026.11.001",
+      "journal": "Survey of Ophthalmology",
+      "authors": "Butt et al.",
+      "year": 2026,
+      "published": "2026-11-01",
+      "category": "methods",
+      "first_seen": "2026-11-30"
+    },
+    {
+      "title": "Psychosocial and ergonomic factors of work-related musculoskeletal disorders among oral healthcare workers in Malaysia",
+      "url": "https://doi.org/10.1080/10803548.2026.2753518",
+      "doi": "10.1080/10803548.2026.2753518",
+      "journal": "International Journal of Occupational Safety and Ergonomics",
+      "authors": "Jailan et al.",
+      "year": 2026,
+      "published": "2026-11-16",
+      "category": "psychosocial",
+      "first_seen": "2026-11-30"
+    },
+    {
+      "title": "Mental health, work and healthcare: shared responsibilities for well-being",
+      "url": "https://doi.org/10.1192/bji.2026.10134",
+      "doi": "10.1192/bji.2026.10134",
+      "journal": "BJPsych International",
+      "authors": "Elkholy",
+      "year": 2026,
+      "published": "2026-11-06",
+      "category": "psychosocial",
+      "first_seen": "2026-11-30"
+    },
+    {
+      "title": "Perguntas Frequentes — Ministério do Trabalho e Emprego",
+      "url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/perguntas-frequentes",
+      "doi": "",
+      "journal": "Ministério do Trabalho e Emprego",
+      "authors": "Ministério do Trabalho e Emprego",
+      "year": 2026,
+      "published": "2026-11-25",
+      "category": "nr-1",
+      "first_seen": "2026-11-30"
+    },
+    {
+      "title": "Legislating occupational health systems: UK–Japan lessons",
+      "url": "https://doi.org/10.1093/occmed/kqag133",
+      "doi": "10.1093/occmed/kqag133",
+      "journal": "Occupational Medicine",
+      "authors": "Mishiba",
+      "year": 2026,
+      "published": "2026-11-24",
+      "category": "inspection",
+      "first_seen": "2026-11-30"
+    },
+    {
+      "title": "PRECARIOUS WORK, OCCUPATIONAL STRESS AND PSYCHOSOCIAL WELL-BEING AMONG PLATFORM-BASED DELIVERY WORKERS IN INDIA",
+      "url": "https://doi.org/10.61113/ijiap.v4i11.1686",
+      "doi": "10.61113/ijiap.v4i11.1686",
+      "journal": "International Journal of Interdisciplinary Approaches in Psychology",
+      "authors": "K Thomas",
+      "year": 2026,
+      "published": "2026-11-02",
+      "category": "psychosocial",
+      "first_seen": "2026-11-30"
     }
   ]
 }
