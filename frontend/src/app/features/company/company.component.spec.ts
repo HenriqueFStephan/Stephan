@@ -578,6 +578,182 @@ describe('CompanyComponent', () => {
     expect(panel.textContent).toContain('sem vídeo');
   });
 
+  describe('sections', () => {
+    function signIn(): CompanyComponent {
+      api.loginCompany.and.returnValue(
+        of({ success: true, passage: 'clearance', company_name: 'Uso interno', company_slug: 'internal' }),
+      );
+      const component = create();
+      fixture.detectChanges();
+      component.username = 'admin';
+      component.password = 'secret';
+      component.login();
+      fixture.detectChanges();
+      return component;
+    }
+
+    const sectioned = {
+      forms: 3,
+      unit_cents: 1000,
+      total_cents: 3000,
+      provisional: true,
+      methods: ['pix'],
+      ignored_empty: 0,
+      duplicates_in_file: ['5518996586161'],
+      already_invited: [],
+      invalid: [],
+      sections: [
+        { name: 'CORONEL_V', contacts: 11 },
+        { name: 'MATRIZ_V', contacts: 12 },
+      ],
+      outside_section: 0,
+      issues: [{ code: 'duplicate', value: '+55 18 99658-6161', sections: ['CORONEL_V', 'MATRIZ_V'], count: 0 }],
+    };
+
+    it('shows the contacts per section and the duplicated number, with where it appears', () => {
+      const component = signIn();
+      component.preview = sectioned;
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const report = root.querySelector('.pay .file-report') as HTMLElement;
+      expect(report).not.toBeNull();
+      const rows = Array.from(report.querySelectorAll('tbody tr')).map((row) =>
+        Array.from(row.querySelectorAll('th, td')).map((cell) => cell.textContent?.trim()),
+      );
+      expect(rows).toEqual([
+        ['CORONEL_V', '11'],
+        ['MATRIZ_V', '12'],
+      ]);
+      expect(report.textContent).toContain('+55 18 99658-6161 aparece mais de uma vez no arquivo');
+      expect(report.textContent).toContain('Onde aparece: CORONEL_V, MATRIZ_V.');
+      expect(report.textContent).not.toContain('Nenhum problema');
+    });
+
+    it('says so when the file is clean, and shows no section table for a flat file', () => {
+      const component = signIn();
+      component.preview = { ...sectioned, sections: [], issues: [], duplicates_in_file: [] };
+      fixture.detectChanges();
+      const report = (fixture.nativeElement as HTMLElement).querySelector('.pay .file-report') as HTMLElement;
+      expect(report.querySelector('table')).toBeNull();
+      expect(report.textContent).toContain('Nenhum problema encontrado no arquivo.');
+    });
+
+    it('counts contacts that sit above the first section', () => {
+      const component = signIn();
+      component.preview = {
+        ...sectioned,
+        outside_section: 2,
+        issues: [{ code: 'outside_section', value: '', sections: [], count: 2 }],
+      };
+      fixture.detectChanges();
+      const report = (fixture.nativeElement as HTMLElement).querySelector('.pay .file-report') as HTMLElement;
+      expect(report.textContent).toContain('Fora de qualquer seção');
+      expect(report.textContent).toContain('2 contatos estão antes da primeira seção');
+    });
+
+    it('explains a malformed section row and stores nothing', () => {
+      const component = signIn();
+      (component as unknown as { applyInviteError(err: HttpErrorResponse): void }).applyInviteError(
+        new HttpErrorResponse({ status: 400, error: { detail: { code: 'bad_section', columns: ['[Loja'] } } }),
+      );
+      fixture.detectChanges();
+      const alert = (fixture.nativeElement as HTMLElement).querySelector('#invite-title ~ [role="alert"]');
+      expect(alert?.textContent).toContain('([Loja)');
+      expect(alert?.textContent).toContain('Nada foi gravado');
+    });
+
+    describe('reading one section', () => {
+      const withSections: CompanyOverview = {
+        ...overview,
+        source: 'recorded',
+        company_id: 'internal',
+        section: null,
+        sections: [
+          { id: 'ADM', invited: 8, respondents: 5 },
+          { id: 'ASSIS', invited: 6, respondents: 0 },
+        ],
+      };
+
+      function openStats(): HTMLElement {
+        const component = signIn();
+        api.getCompanyOverview.and.returnValue(of(withSections));
+        component.showRoundStats();
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+      }
+
+      it('offers the sections only when the round has them', () => {
+        api.getCompanyOverview.and.returnValue(of({ ...overview, source: 'recorded' }));
+        const component = signIn();
+        component.showRoundStats();
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).querySelector('#section-pick-title')).toBeNull();
+
+        const root = openStats();
+        expect(root.querySelector('#section-pick-title')).not.toBeNull();
+        const options = Array.from(root.querySelectorAll('select[name="company-section"] option')).map((option) =>
+          option.textContent?.trim(),
+        );
+        expect(options).toEqual(['Toda a empresa', 'ADM (5/8)', 'ASSIS (0/6)']);
+      });
+
+      it('asks the API for that section and goes back to the whole company', () => {
+        openStats();
+        const component = fixture.componentInstance;
+        api.getCompanyOverview.calls.reset();
+        api.getCompanyOverview.and.returnValue(of({ ...withSections, section: 'ADM', respondent_count: 5 }));
+        component.onSectionPicked('ADM');
+        expect(api.getCompanyOverview).toHaveBeenCalledOnceWith('clearance', 'rodada-1', 'ADM');
+        expect(component.statsSection).toBe('ADM');
+
+        api.getCompanyOverview.calls.reset();
+        api.getCompanyOverview.and.returnValue(of(withSections));
+        component.onSectionPicked('');
+        expect(api.getCompanyOverview).toHaveBeenCalledOnceWith('clearance', 'rodada-1');
+        expect(component.statsSection).toBe('');
+      });
+
+      it('keeps the picker, and the chosen reading tab, when a section has no answers yet', () => {
+        const root = openStats();
+        const component = fixture.componentInstance;
+        component.reading = 'bands';
+        api.getCompanyOverview.and.returnValue(
+          of({ ...withSections, section: 'ASSIS', respondent_count: 0, dimensions: [], bands: [], days: [] }),
+        );
+        component.onSectionPicked('ASSIS');
+        fixture.detectChanges();
+        expect(component.reading).toBe('bands');
+        expect(root.querySelector('#section-pick-title')).not.toBeNull();
+        expect(root.querySelector('#stats-pending-title')).not.toBeNull();
+      });
+
+      it('starts the next round on the whole company', () => {
+        openStats();
+        const component = fixture.componentInstance;
+        api.getCompanyOverview.and.returnValue(of({ ...withSections, section: 'ADM' }));
+        component.onSectionPicked('ADM');
+        api.getCompanyOverview.calls.reset();
+        api.getCompanyOverview.and.returnValue(of(withSections));
+        component.onRoundPicked('rodada-2');
+        expect(component.selectedSection).toBe('');
+        expect(api.getCompanyOverview).toHaveBeenCalledOnceWith('clearance', 'rodada-2');
+      });
+
+      it('keeps what is on screen when the API no longer knows the section', () => {
+        const root = openStats();
+        const component = fixture.componentInstance;
+        api.getCompanyOverview.and.returnValue(
+          throwError(() => new HttpErrorResponse({ status: 404, error: { detail: { code: 'unknown_section' } } })),
+        );
+        component.onSectionPicked('GONE');
+        fixture.detectChanges();
+        expect(component.overview).not.toBeNull();
+        expect(component.selectedSection).toBe('');
+        expect(root.textContent).toContain('Essa seção não existe nesta rodada.');
+      });
+    });
+  });
+
   it('hides the company list from a company login', () => {
     api.loginCompany.and.returnValue(
       of({ success: true, passage: 'clearance', company_name: 'HSE-IT', company_slug: 'hse-it' }),

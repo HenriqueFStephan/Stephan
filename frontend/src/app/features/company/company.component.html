@@ -44,6 +44,42 @@
     <p class="eyebrow">{{ companyLabel() }}</p>
     <h1>{{ 'company.dashboardTitle' | t }}</h1>
 
+    <!-- What the company sees when a file is placed: contacts per section, then what to check. -->
+    <ng-template #fileReport let-data let-validate="validate">
+      <div class="file-report">
+        <ng-container *ngIf="data.sections?.length">
+          <h3>{{ 'company.reportSectionsTitle' | t }}</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'company.reportColSection' | t }}</th>
+                  <th scope="col">{{ 'company.reportColContacts' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let row of data.sections">
+                  <th scope="row">{{ row.name }}</th>
+                  <td>{{ row.contacts }}</td>
+                </tr>
+                <tr *ngIf="data.outside_section">
+                  <th scope="row">{{ 'company.reportOutside' | t }}</th>
+                  <td>{{ data.outside_section }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+        <ng-container *ngIf="data.issues?.length">
+          <h3>{{ 'company.reportIssuesTitle' | t }}</h3>
+          <ul class="roster">
+            <li *ngFor="let issue of data.issues">{{ issueText(issue) }}</li>
+          </ul>
+        </ng-container>
+        <p class="note" *ngIf="validate && !data.issues?.length">{{ 'company.reportNone' | t }}</p>
+      </div>
+    </ng-template>
+
     <section class="card" *ngIf="isAdmin()" aria-labelledby="accounts-title">
       <h2 id="accounts-title">{{ 'company.accountsTitle' | t }}</h2>
       <p class="note">{{ 'company.accountsLead' | t }}</p>
@@ -92,6 +128,7 @@
               {{ behalfErrorKey | t:{ columns: behalfUnknownColumns } }}
             </p>
             <div class="pay" *ngIf="behalfPreview as quote">
+              <ng-container *ngTemplateOutlet="fileReport; context: { $implicit: quote, validate: true }"></ng-container>
               <p>{{ 'company.adminPlaceCount' | t:{ forms: quote.forms } }}</p>
               <p class="note">{{ 'company.adminPlaceNote' | t }}</p>
               <div class="pay__actions">
@@ -114,28 +151,11 @@
               <p *ngIf="behalfResult.ignored_empty">
                 {{ 'company.inviteEmpty' | t:{ count: behalfResult.ignored_empty } }}
               </p>
-              <ng-container *ngIf="behalfResult.duplicates_in_file.length">
-                <h3>{{ 'company.inviteDuplicates' | t }}</h3>
-                <ul class="roster">
-                  <li *ngFor="let email of behalfResult.duplicates_in_file">{{ email }}</li>
-                </ul>
-              </ng-container>
-              <ng-container *ngIf="behalfResult.already_invited.length">
-                <h3>{{ 'company.inviteAlready' | t }}</h3>
-                <ul class="roster">
-                  <li *ngFor="let email of behalfResult.already_invited">{{ email }}</li>
-                </ul>
-              </ng-container>
+              <ng-container *ngTemplateOutlet="fileReport; context: { $implicit: behalfResult, validate: false }"></ng-container>
               <ng-container *ngIf="behalfResult.not_configured?.length">
                 <h3>{{ 'company.inviteNotConfigured' | t }}</h3>
                 <ul class="roster">
                   <li *ngFor="let address of behalfResult.not_configured">{{ address }}</li>
-                </ul>
-              </ng-container>
-              <ng-container *ngIf="behalfResult.invalid.length">
-                <h3>{{ 'company.inviteInvalid' | t }}</h3>
-                <ul class="roster">
-                  <li *ngFor="let email of behalfResult.invalid">{{ email }}</li>
                 </ul>
               </ng-container>
             </div>
@@ -278,6 +298,7 @@
         {{ inviteErrorKey | t:{ columns: inviteUnknownColumns } }}
       </p>
       <div class="pay" *ngIf="preview as quote">
+        <ng-container *ngTemplateOutlet="fileReport; context: { $implicit: quote, validate: true }"></ng-container>
         <h3>{{ 'company.payTitle' | t }}</h3>
         <p>
           {{ 'company.payCount' | t:{ forms: quote.forms, unit: money(quote.unit_cents), total: money(quote.total_cents) } }}
@@ -319,42 +340,13 @@
         <p *ngIf="quote.ignored_empty">
           {{ 'company.inviteEmpty' | t:{ count: quote.ignored_empty } }}
         </p>
-        <ng-container *ngIf="quote.duplicates_in_file.length">
-          <h3>{{ 'company.inviteDuplicates' | t }}</h3>
-          <ul class="roster">
-            <li *ngFor="let email of quote.duplicates_in_file">{{ email }}</li>
-          </ul>
-        </ng-container>
-        <ng-container *ngIf="quote.already_invited.length">
-          <h3>{{ 'company.inviteAlready' | t }}</h3>
-          <ul class="roster">
-            <li *ngFor="let email of quote.already_invited">{{ email }}</li>
-          </ul>
-        </ng-container>
-        <ng-container *ngIf="quote.invalid.length">
-          <h3>{{ 'company.inviteInvalid' | t }}</h3>
-          <ul class="roster">
-            <li *ngFor="let email of quote.invalid">{{ email }}</li>
-          </ul>
-        </ng-container>
       </div>
       <div class="invite-result" *ngIf="inviteResult">
         <p>{{ 'company.inviteAccepted' | t:{ count: inviteResult.accepted } }}</p>
         <p *ngIf="inviteResult.ignored_empty">
           {{ 'company.inviteEmpty' | t:{ count: inviteResult.ignored_empty } }}
         </p>
-        <ng-container *ngIf="inviteResult.duplicates_in_file.length">
-          <h3>{{ 'company.inviteDuplicates' | t }}</h3>
-          <ul class="roster">
-            <li *ngFor="let email of inviteResult.duplicates_in_file">{{ email }}</li>
-          </ul>
-        </ng-container>
-        <ng-container *ngIf="inviteResult.already_invited.length">
-          <h3>{{ 'company.inviteAlready' | t }}</h3>
-          <ul class="roster">
-            <li *ngFor="let email of inviteResult.already_invited">{{ email }}</li>
-          </ul>
-        </ng-container>
+        <ng-container *ngTemplateOutlet="fileReport; context: { $implicit: inviteResult, validate: false }"></ng-container>
         <ng-container *ngIf="inviteResult.not_sent.length">
           <h3>{{ 'company.inviteNotSent' | t }}</h3>
           <ul class="roster">
@@ -365,12 +357,6 @@
           <h3>{{ 'company.inviteNotConfigured' | t }}</h3>
           <ul class="roster">
             <li *ngFor="let address of inviteResult.not_configured">{{ address }}</li>
-          </ul>
-        </ng-container>
-        <ng-container *ngIf="inviteResult.invalid.length">
-          <h3>{{ 'company.inviteInvalid' | t }}</h3>
-          <ul class="roster">
-            <li *ngFor="let email of inviteResult.invalid">{{ email }}</li>
           </ul>
         </ng-container>
       </div>
@@ -546,6 +532,25 @@
     </section>
 
     <ng-container *ngIf="overview">
+    <section class="card" *ngIf="hasSections()" aria-labelledby="section-pick-title">
+      <h2 id="section-pick-title">{{ 'company.sectionPickLabel' | t }}</h2>
+      <p class="note">{{ 'company.sectionPickLead' | t }}</p>
+      <div class="round-pick">
+        <label>
+          <span>{{ 'company.sectionPickLabel' | t }}</span>
+          <select
+            name="company-section"
+            [(ngModel)]="selectedSection"
+            (ngModelChange)="onSectionPicked($event)"
+            [disabled]="statsLoading"
+          >
+            <option value="">{{ 'company.sectionAll' | t }}</option>
+            <option *ngFor="let row of overview.sections" [value]="row.id">{{ sectionOptionLabel(row) }}</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
     <section class="card" aria-labelledby="alpha-title" *ngIf="overview.respondent_count">
       <div class="alpha__bar">
         <h2 id="alpha-title">{{ 'company.alphaTitle' | t }}</h2>

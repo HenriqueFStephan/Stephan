@@ -94,10 +94,10 @@ export class ApiService {
     return this.http.post<AccountAck>(`${this.base}/company/password/reset`, { token, password });
   }
 
-  getCompanyOverview(passage: string, round: string): Observable<CompanyOverview> {
+  getCompanyOverview(passage: string, round: string, section?: string): Observable<CompanyOverview> {
     return this.http.get<CompanyOverview>(`${this.base}/company/overview`, {
       headers: new HttpHeaders({ 'X-Company-Token': passage }),
-      params: { round },
+      params: section ? { round, section } : { round },
     });
   }
 

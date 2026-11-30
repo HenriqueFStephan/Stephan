@@ -8,6 +8,13 @@ the country code. Any other country must start with + and the country code.
 JSON uses the
 same two keys, one per row. Unknown columns reject the whole file so a name
 is never stored by accident.
+
+Sections are optional. A row that is exactly `[Name]` opens a section, and every
+contact below it belongs to that section until the next tag. A file with no tag
+is one flat company list, as before. Contacts above the first tag belong to no
+section. A malformed tag rejects the whole file (`bad_section`): the contacts
+under it would otherwise land in the wrong section without anyone noticing.
+Sections are read from CSV and Excel. JSON has no sections.
 """
 
 from __future__ import annotations
@@ -34,6 +41,24 @@ class InvitationFileError(Exception):
         super().__init__(code)
 
 
+MAX_SECTION_NAME = 60
+
+
+@dataclass
+class FileIssue:
+    """One thing the company should look at before the list is placed.
+
+    value is the number, the email, the bad cell or the section name. It is never a
+    person's name: the file has none. sections are the sections where it appears,
+    first appearance first. count is used by outside_section.
+    """
+
+    code: str
+    value: str = ""
+    sections: list[str] = field(default_factory=list)
+    count: int = 0
+
+
 @dataclass
 class ParsedInvitations:
     format: str
@@ -42,6 +67,18 @@ class ParsedInvitations:
     ignored_empty: int = 0
     duplicates_in_file: list[str] = field(default_factory=list)
     invalid: list[str] = field(default_factory=list)
+    # Section names in the order they were opened. Empty when the file has no tag.
+    sections: list[str] = field(default_factory=list)
+    # Contacts kept per section (valid, and not a repeat of an earlier row).
+    section_counts: dict[str, int] = field(default_factory=dict)
+    # Stored address -> section, only for contacts that sit under a tag.
+    section_by_address: dict[str, str] = field(default_factory=dict)
+    # Kept contacts above the first tag, in a file that has tags.
+    outside_section: int = 0
+    issues: list[FileIssue] = field(default_factory=list)
+
+    def section_report(self) -> list[dict]:
+        return [{"name": name, "contacts": self.section_counts.get(name, 0)} for name in self.sections]
 
 
 def parse_invitation_file(filename: str, data: bytes) -> ParsedInvitations:
@@ -187,23 +224,80 @@ def _from_rows(rows: list[list[str]]) -> ParsedInvitations:
         raise InvitationFileError("bad_file")
 
     parsed = ParsedInvitations(format="csv")
-    seen: set[str] = set()
+    # address -> the section it was first seen in (None above the first tag)
+    seen: dict[str, str | None] = {}
+    opened: dict[str, str] = {}  # casefolded name -> the spelling of the first tag
+    section: str | None = None
     for raw in data_rows:
         _reject_side_values(raw)
-        kind, channel, value = _classify_contact(raw[0] if raw else "")
+        cell = raw[0] if raw else ""
+        name = _section_name(cell)
+        if name is not None:
+            key = name.casefold()
+            if key in opened:
+                section = opened[key]
+                parsed.issues.append(FileIssue("repeated_section", section))
+            else:
+                section = name
+                opened[key] = name
+                parsed.sections.append(name)
+                parsed.section_counts[name] = 0
+            continue
+        kind, channel, value = _classify_contact(cell)
         if kind == "empty":
             parsed.ignored_empty += 1
         elif kind == "invalid":
             parsed.invalid.append(value)
+            parsed.issues.append(FileIssue("invalid", value, [section] if section else []))
         elif value in seen:
             parsed.duplicates_in_file.append(value)
-        elif channel == "whatsapp":
-            seen.add(value)
-            parsed.phones.append(value)
+            where = [name for name in (seen[value], section) if name]
+            parsed.issues.append(
+                FileIssue("duplicate", present_address(value), list(dict.fromkeys(where)))
+            )
         else:
-            seen.add(value)
-            parsed.emails.append(value)
+            seen[value] = section
+            if channel == "whatsapp":
+                parsed.phones.append(value)
+            else:
+                parsed.emails.append(value)
+            if section:
+                parsed.section_counts[section] += 1
+                parsed.section_by_address[value] = section
+            else:
+                parsed.outside_section += 1
+    if not parsed.sections:
+        # A flat file: nothing sits "outside" a section that does not exist.
+        parsed.outside_section = 0
+        return parsed
+    for name in parsed.sections:
+        if parsed.section_counts[name] == 0:
+            parsed.issues.append(FileIssue("empty_section", name, [name]))
+    if parsed.outside_section:
+        parsed.issues.append(FileIssue("outside_section", count=parsed.outside_section))
     return parsed
+
+
+def _section_name(cell: str) -> str | None:
+    """The name inside a `[Name]` row, or None when the cell is not a tag.
+
+    A cell with a bracket that is not a clean `[Name]` is not guessed at: the file is
+    rejected, because the contacts below it would be filed under the wrong section.
+    """
+    text = cell.strip()
+    if "[" not in text and "]" not in text:
+        return None
+    name = text[1:-1].strip() if text.startswith("[") and text.endswith("]") else ""
+    clean = (
+        bool(name)
+        and len(name) <= MAX_SECTION_NAME
+        and "[" not in name
+        and "]" not in name
+        and all(ch.isprintable() for ch in name)
+    )
+    if not clean:
+        raise InvitationFileError("bad_section", [text[:80]])
+    return name
 
 
 def _without_optional_header(rows: list[list[str]]) -> list[list[str]]:

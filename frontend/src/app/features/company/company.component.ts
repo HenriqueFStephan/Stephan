@@ -13,6 +13,7 @@ import {
   CompanyOverview,
   CompanyRoundRow,
   CompanySectorRow,
+  FileIssue,
   InvitationUploadResult,
   ListQuote,
   ScheduledSend,
@@ -122,6 +123,9 @@ export class CompanyComponent implements OnInit {
   roundsError = false;
   selectedRound = '';
   statsRound = '';
+  /** '' is the whole company. Otherwise the section the open reading is cut to. */
+  selectedSection = '';
+  statsSection = '';
   statsLoading = false;
   statsErrorKey = '';
   private statsRequest = 0;
@@ -207,6 +211,8 @@ export class CompanyComponent implements OnInit {
     this.roundsError = false;
     this.selectedRound = '';
     this.statsRound = '';
+    this.selectedSection = '';
+    this.statsSection = '';
     this.statsLoading = false;
     this.statsErrorKey = '';
     this.alphaOpen = false;
@@ -506,8 +512,8 @@ export class CompanyComponent implements OnInit {
   private applyInviteError(err: HttpErrorResponse): void {
     const detail = err.error && err.error.detail;
     const code = detail && typeof detail === 'object' ? detail.code : '';
-    if (code === 'unknown_columns') {
-      this.inviteErrorKey = 'company.inviteUnknown';
+    if (code === 'unknown_columns' || code === 'bad_section') {
+      this.inviteErrorKey = code === 'bad_section' ? 'company.inviteBadSection' : 'company.inviteUnknown';
       const columns = Array.isArray(detail.columns) ? detail.columns : [];
       this.inviteUnknownColumns = columns.join(', ');
     } else if (code === 'payment_required') {
@@ -748,6 +754,21 @@ export class CompanyComponent implements OnInit {
     return this.i18n.lang() === 'en' ? DIMENSIONS[dimension].aboutEn : DIMENSIONS[dimension].aboutPt;
   }
 
+  /** One sentence for a point to check in the file. It carries a number or a section, never a name. */
+  issueText(issue: FileIssue): string {
+    const base = this.i18n.t(`company.issue.${issue.code}`, { value: issue.value, count: issue.count });
+    const showWhere = issue.sections.length > 0 && issue.code !== 'empty_section' && issue.code !== 'repeated_section';
+    return showWhere ? `${base} ${this.i18n.t('company.issueIn', { sections: issue.sections.join(', ') })}` : base;
+  }
+
+  sectionOptionLabel(row: { id: string; invited: number; respondents: number }): string {
+    return this.i18n.t('company.sectionOption', {
+      name: row.id,
+      answered: row.respondents,
+      invited: row.invited,
+    });
+  }
+
   sectorName(id: string): string {
     return this.i18n.t(`company.sector.${id}`);
   }
@@ -869,11 +890,25 @@ export class CompanyComponent implements OnInit {
       return;
     }
     this.selectedRound = label;
+    this.selectedSection = '';
     this.showRoundStats();
+  }
+
+  /** Same round, same charts, cut to one section ('' goes back to the whole company). */
+  onSectionPicked(name: string): void {
+    if (!this.overview || name === this.statsSection) {
+      return;
+    }
+    this.selectedSection = name;
+    this.showRoundStats(true);
   }
 
   statsVisible(): boolean {
     return this.overview != null && this.statsRound === this.selectedRound;
+  }
+
+  hasSections(): boolean {
+    return (this.overview?.sections?.length ?? 0) > 0;
   }
 
   roundOpenedOn(): string {
@@ -887,23 +922,30 @@ export class CompanyComponent implements OnInit {
       this.statsLoading = false;
       this.overview = null;
       this.statsRound = '';
+      this.selectedSection = '';
+      this.statsSection = '';
       this.statsErrorKey = '';
       this.alphaOpen = false;
       return;
     }
+    this.selectedSection = '';
     this.showRoundStats();
   }
 
-  showRoundStats(): void {
+  showRoundStats(keepReading = false): void {
     const passage = this.readPassage();
     const label = this.selectedRound;
+    const section = this.selectedSection;
     if (!passage || !label) {
       return;
     }
     const request = (this.statsRequest += 1);
     this.statsLoading = true;
     this.statsErrorKey = '';
-    this.api.getCompanyOverview(passage, label).subscribe({
+    const reading$ = section
+      ? this.api.getCompanyOverview(passage, label, section)
+      : this.api.getCompanyOverview(passage, label);
+    reading$.subscribe({
       next: (overview) => {
         if (request !== this.statsRequest) {
           return;
@@ -911,20 +953,33 @@ export class CompanyComponent implements OnInit {
         this.statsLoading = false;
         this.overview = overview;
         this.statsRound = label;
+        this.statsSection = section;
         this.alphaOpen = false;
-        this.reading = 'dimensions';
+        if (!keepReading) {
+          this.reading = 'dimensions';
+        }
       },
       error: (err: HttpErrorResponse) => {
         if (request !== this.statsRequest) {
           return;
         }
         this.statsLoading = false;
-        this.overview = null;
-        this.statsRound = '';
         if (err.status === 401) {
           this.logout();
           return;
         }
+        const detail = err.error && err.error.detail;
+        const code = detail && typeof detail === 'object' ? String(detail.code ?? '') : '';
+        if (code === 'unknown_section' && this.overview) {
+          // The reading already on the page stays. Only the picker goes back to what it shows.
+          this.selectedSection = this.statsSection;
+          this.statsErrorKey = 'company.sectionMissing';
+          return;
+        }
+        this.overview = null;
+        this.statsRound = '';
+        this.selectedSection = '';
+        this.statsSection = '';
         this.statsErrorKey = err.status === 404 ? 'company.statsMissing' : 'company.unreachable';
       },
     });
@@ -995,8 +1050,8 @@ export class CompanyComponent implements OnInit {
     }
     const detail = err.error && err.error.detail;
     const code = detail && typeof detail === 'object' ? detail.code : '';
-    if (code === 'unknown_columns') {
-      this.behalfErrorKey = 'company.inviteUnknown';
+    if (code === 'unknown_columns' || code === 'bad_section') {
+      this.behalfErrorKey = code === 'bad_section' ? 'company.inviteBadSection' : 'company.inviteUnknown';
       const columns = Array.isArray(detail.columns) ? detail.columns : [];
       this.behalfUnknownColumns = columns.join(', ');
     } else if (code === 'payment_required') {
@@ -1045,6 +1100,8 @@ export class CompanyComponent implements OnInit {
       this.selectedRound = rounds[0]?.label ?? '';
       this.overview = null;
       this.statsRound = '';
+      this.selectedSection = '';
+      this.statsSection = '';
       this.alphaOpen = false;
     }
   }

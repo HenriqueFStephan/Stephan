@@ -304,6 +304,19 @@ label {
   margin-top: 1rem;
 }
 
+// Contacts per section and the points to check, shown when a file is placed.
+.file-report {
+  margin-bottom: 1rem;
+
+  h3 {
+    margin: 0.9rem 0 0.4rem;
+  }
+
+  .table-wrap {
+    max-width: 28rem;
+  }
+}
+
 .pay {
   margin-top: 1.25rem;
 

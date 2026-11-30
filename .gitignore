@@ -13,6 +13,7 @@ dist/
 debt.txt
 *.local
 /invitations.csv
+/invitations.forca_e_luz.csv
 
 # Data & logs
 backend/data/*
@@ -32,3 +33,4 @@ Thumbs.db
 # Build
 frontend/dist/
 coverage/
+/invitations.forca_e_luz.sections.csv

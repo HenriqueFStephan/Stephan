@@ -372,6 +372,14 @@ class CompanyBandRow(BaseModel):
     maintain: int
 
 
+class CompanySectionRow(BaseModel):
+    """One section of the round: how many links it had and how many forms came back."""
+
+    id: str
+    invited: int
+    respondents: int
+
+
 class CompanyOverview(BaseModel):
     source: str
     company_id: str
@@ -383,6 +391,28 @@ class CompanyOverview(BaseModel):
     sectors: list[CompanySectorRow]
     days: list[CompanyDayRow]
     bands: list[CompanyBandRow]
+    # `section` is the filter the figures above were cut with, None for the whole company.
+    # `sections` lists every section of the round and is empty when the company gave none.
+    section: str | None = None
+    sections: list[CompanySectionRow] = []
+
+
+class SectionCount(BaseModel):
+    name: str
+    contacts: int
+
+
+class FileIssue(BaseModel):
+    """Something to check in a placed file. value is a number, an email or a section name.
+
+    code is duplicate, invalid, already_invited, empty_section, repeated_section or
+    outside_section. sections says where it was found. A name never appears here.
+    """
+
+    code: str
+    value: str = ""
+    sections: list[str] = []
+    count: int = 0
 
 
 class ListQuote(BaseModel):
@@ -397,6 +427,10 @@ class ListQuote(BaseModel):
     duplicates_in_file: list[str] = []
     already_invited: list[str] = []
     invalid: list[str] = []
+    # Empty when the file has no section tags.
+    sections: list[SectionCount] = []
+    outside_section: int = 0
+    issues: list[FileIssue] = []
 
 
 class FormQuote(BaseModel):
@@ -426,6 +460,9 @@ class InvitationUploadResult(BaseModel):
     not_sent: list[str] = []
     not_configured: list[str] = []
     quote: FormQuote
+    sections: list[SectionCount] = []
+    outside_section: int = 0
+    issues: list[FileIssue] = []
 
 
 class InvitationRetryResult(BaseModel):

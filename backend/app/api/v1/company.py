@@ -65,7 +65,7 @@ from app.services.company_accounts import (
     reissue_confirmation,
     session_from_passage,
 )
-from app.services.company_overview import overview_for_round
+from app.services.company_overview import UnknownSection, overview_for_round
 from app.services.invitation_file import InvitationFileError, parse_invitation_file
 from app.services.invitation_mail import MailDeliveryError, MailNotConfigured
 from app.services.invitation_whatsapp import (
@@ -202,15 +202,28 @@ def reset_company_password(body: PasswordReset) -> AccountAck:
 @router.get("/overview", response_model=CompanyOverview)
 def company_overview(
     round_label: Annotated[str, Query(alias="round", min_length=1, max_length=120)],
+    section: Annotated[str | None, Query(min_length=1, max_length=60)] = None,
     session: CompanySession = Depends(require_company_token),
 ) -> CompanyOverview:
-    """Aggregate for one round of the signed-in company. Another company's round is absent."""
+    """Aggregate for one round of the signed-in company. Another company's round is absent.
+
+    With `section`, the same figures for that section only. A name the round does not
+    have is 404 `unknown_section`.
+    """
     try:
         with connect() as conn:
             ensure_schema(conn)
-            overview = overview_for_round(conn, session.company_id, session.slug, round_label.strip())
+            overview = overview_for_round(
+                conn,
+                session.company_id,
+                session.slug,
+                round_label.strip(),
+                section=section,
+            )
     except DatabaseUnavailable as exc:
         raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from exc
+    except UnknownSection as exc:
+        raise HTTPException(status_code=404, detail={"code": "unknown_section"}) from exc
     if overview is None:
         raise HTTPException(status_code=404, detail={"code": "unknown_round"})
     return CompanyOverview.model_validate(overview)

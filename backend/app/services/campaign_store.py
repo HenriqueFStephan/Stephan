@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 from psycopg.types.json import Json
 
 from app.services.form_pricing import quote_forms, require_method
-from app.services.invitation_file import ParsedInvitations, present_address
+from app.services.invitation_file import FileIssue, ParsedInvitations, present_address
 from app.services.invitation_mail import (
     MailDeliveryError,
     MailNotConfigured,
@@ -171,6 +171,27 @@ def preview_invitations(conn, company_id, parsed: ParsedInvitations) -> dict[str
         "duplicates_in_file": _show(parsed.duplicates_in_file),
         "already_invited": _show(already),
         "invalid": parsed.invalid,
+        **file_report(parsed, already),
+    }
+
+
+def file_report(parsed: ParsedInvitations, already: list[str]) -> dict[str, Any]:
+    """What the company sees when a file is placed: contacts per section, and the issues.
+
+    An issue carries the number or email and the sections, never a name: the file has none.
+    already is the stored form of the addresses this round already has.
+    """
+    issues: list[FileIssue] = list(parsed.issues)
+    for address in already:
+        section = parsed.section_by_address.get(address)
+        issues.append(FileIssue("already_invited", present_address(address), [section] if section else []))
+    return {
+        "sections": parsed.section_report(),
+        "outside_section": parsed.outside_section,
+        "issues": [
+            {"code": item.code, "value": item.value, "sections": item.sections, "count": item.count}
+            for item in issues
+        ],
     }
 
 
@@ -230,9 +251,9 @@ def add_invitations(
             """
             INSERT INTO invitations (
                 id, company_id, round_id, upload_id, email, phone, channel,
-                link_token, link_token_hash, status
+                link_token, link_token_hash, status, section
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending')
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s)
             """,
             (
                 uuid4(),
@@ -244,6 +265,7 @@ def add_invitations(
                 channel,
                 token,
                 hashlib.sha256(token.encode("utf-8")).hexdigest(),
+                parsed.section_by_address.get(address),
             ),
         )
     quote = quote_forms(len(send_fresh), method)
@@ -282,6 +304,7 @@ def add_invitations(
         "not_sent": [],
         "not_configured": _show([address for _channel, address in blocked_fresh]),
         "quote": quote,
+        **file_report(parsed, already),
     }
 
 
@@ -717,7 +740,7 @@ def submit_invitation(
     digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
     invitation = conn.execute(
         """
-        SELECT id, company_id, round_id, status
+        SELECT id, company_id, round_id, status, section
         FROM invitations
         WHERE link_token_hash = %s
         FOR UPDATE
@@ -735,6 +758,7 @@ def submit_invitation(
         submitted_on=submitted_on,
         demographics=demographics,
         answers=answers,
+        section=invitation["section"],
     )
     conn.execute("DELETE FROM hse_drafts WHERE link_token_hash = %s", (digest,))
     updated = conn.execute(
@@ -759,8 +783,12 @@ def record_response(
     submitted_on: date,
     demographics: dict[str, Any],
     answers: list[int],
+    section: str | None = None,
 ) -> UUID:
-    """Insert one anonymous form. No email, token, invitation id, or address."""
+    """Insert one anonymous form. No email, token, invitation id, or address.
+
+    section is the group label the invitation already carried. The person never sends it.
+    """
     if len(answers) != 35 or any(type(value) is not int or not 1 <= value <= 5 for value in answers):
         raise ValueError("HSE answers must be 35 integers from 1 to 5")
     cleaned = clean_demographics(demographics)
@@ -773,11 +801,11 @@ def record_response(
     conn.execute(
         f"""
         INSERT INTO hse_responses (
-            id, company_id, round_id, submitted_on, demographics, {demo_columns}, {columns}
+            id, company_id, round_id, submitted_on, section, demographics, {demo_columns}, {columns}
         )
-        VALUES (%s, %s, %s, %s, %s, {demo_placeholders}, {placeholders})
+        VALUES (%s, %s, %s, %s, %s, %s, {demo_placeholders}, {placeholders})
         """,
-        (response_id, company_id, round_id, submitted_on, Json(cleaned), *demo_values, *answers),
+        (response_id, company_id, round_id, submitted_on, section, Json(cleaned), *demo_values, *answers),
     )
     return response_id
 

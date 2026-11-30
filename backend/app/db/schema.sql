@@ -460,6 +460,27 @@ ALTER TABLE hse_responses ADD CONSTRAINT hse_responses_education CHECK (educatio
 ALTER TABLE hse_drafts DROP CONSTRAINT IF EXISTS hse_drafts_education;
 ALTER TABLE hse_drafts ADD CONSTRAINT hse_drafts_education CHECK (education IS NULL OR education IN ('fundamental_incomplete', 'fundamental_complete', 'high_school_incomplete', 'high_school', 'higher_incomplete', 'higher_complete', 'postgraduate', 'fundamental'));
 
+-- Optional section of the list. The file marks it with a `[Name]` row and the link
+-- knows it from then on, so the person never picks or types it. NULL means the
+-- company gave no sections, or the contact sat above the first tag.
+-- The section is copied from the invitation onto the answer at submit time. It is a
+-- group label shared by many people, like company_id. It is not a person.
+ALTER TABLE invitations ADD COLUMN IF NOT EXISTS section text;
+ALTER TABLE invitations DROP CONSTRAINT IF EXISTS invitations_section_length;
+ALTER TABLE invitations ADD CONSTRAINT invitations_section_length CHECK (
+    section IS NULL OR char_length(section) BETWEEN 1 AND 60
+);
+CREATE INDEX IF NOT EXISTS invitations_round_section
+    ON invitations (round_id, section);
+
+ALTER TABLE hse_responses ADD COLUMN IF NOT EXISTS section text;
+ALTER TABLE hse_responses DROP CONSTRAINT IF EXISTS hse_responses_section_length;
+ALTER TABLE hse_responses ADD CONSTRAINT hse_responses_section_length CHECK (
+    section IS NULL OR char_length(section) BETWEEN 1 AND 60
+);
+CREATE INDEX IF NOT EXISTS hse_responses_round_section
+    ON hse_responses (round_id, section);
+
 -- One quote per uploaded list. forms is the number of new links this file
 -- created. The price is provisional. method stays empty until the company picks
 -- one. Nothing here is a bank account or a gateway token.

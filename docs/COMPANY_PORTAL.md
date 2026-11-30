@@ -45,6 +45,7 @@ All of these are group figures. None of them is an individual report or a risk i
 3. **Where the group sits.** How many of the 100 people fall below p20, between p20 and p50, between p50 and p80, and at or above p80, scale by scale.
 4. **By area.** The same means split by the four simulated areas.
 5. **Responses across the weeks.** How many forms were submitted in each week of the wave.
+6. **By section.** When the company's list had `[Section]` rows (see `docs/TOOL.md`), a Section picker appears above the charts. "Whole company" is the default and is every answer, sectioned or not. Choosing a section redraws everything above (alpha, conditions by factor, where the group sits, the weeks) with only the answers that came through that section's links. The API is `GET /company/overview?round=…&section=…`. The answer carries `section` (the filter in use) and `sections` (`id`, `invited`, `respondents` for every section of the round, always the whole round so the picker stays). A name the round does not have is `404 unknown_section`. A company with no sections sees no picker and nothing else changes. "By area" is a different split: it is still the Anexo B sector code and is separate from sections.
 
 The reference bands come from the HSE Management Standards Analysis Tool (136 organisations). They describe a position against that benchmark. They are not a diagnosis.
 
@@ -72,6 +73,8 @@ Keep `CompanyOverview` as the response the page already renders. When a real cam
 4. **Overview.** Filter those rows to the logged-in company and to the open campaign (or an explicit date window). Return the same JSON. Set `source` to `recorded`. The demonstration note then hides.
 5. **Alpha.** Call the same `cronbach_alpha` on the scored items of that set every time the overview is read. Keep showing `n` and the newest `submitted_on`. Decide in the campaign whether “latest” means the open wave or a trailing window, and say that choice in the sentence that already carries `n` and the date.
 6. **Small groups.** Do not return an area, or any other split, with fewer than 5 people. Do not open the company view under a minimum you agree with the client (10 is a sound starting point). The demo does not apply this rule: the smallest area has 16 people.
+
+   **Sections are the open case.** A section is a split chosen by the company, and the smallest in the first real list has 5 people. The minimum size of a section was left for later, on purpose. Until it is set, `GET /company/overview?section=` and the `sections` list return every section, however small. `MIN_SECTOR_SIZE` still applies to the "By area" split, not to sections. Decide the number with the client, then enforce it in `overview_for_round` (there is a `TODO(minimum group size)` there) and say it in the picker's lead.
 7. **Privacy.** This page stays aggregate. Do not add a person list, a raw export, or a single-form view here. The public copy on `/tool` already says one answer is not a group result; the company page should keep that distinction.
 
 Until real answers replace the simulated wave, the numbers on `/empresa` are still the seeded wave above. The invitation list is a separate store. See `docs/TOOL.md`.

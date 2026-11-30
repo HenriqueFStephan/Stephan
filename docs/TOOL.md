@@ -112,11 +112,17 @@ These keys are still refused, on top of any key that is not in the table above:
 
 Do not add name or job title unless that is decided later, in writing, as its own change.
 
+## Section on an answer
+
+At submit time the form looks up the invitation by `link_token_hash`, as before, and the same transaction copies that invitation's `section` onto the new `hse_responses` row. The section is not in the request body, the draft, or the link. It is a group label shared by many people, like `company_id`. It does not make a person traceable by itself, but it narrows the group: see the next section. `hse_drafts` has no section column, because a draft is read back through its invitation.
+
 ## Re-identification inside one company
 
 About 300 people is still a small workplace. Age band together with gender, sector, region, or leadership can point at one person even when the row has no name. The company page must stay an aggregate. Do not add a person list of answers, a raw export, or a single-form view. The invitation list (who has not finished) is a separate list and must not be shown beside an answer.
 
 The same warning is already in `docs/COMPANY_PORTAL.md` for groups under five. It applies to demographics here even when the whole company is large enough to show a mean.
+
+It applies to sections too, and more sharply: a section is chosen by the company, and a small one may be a handful of people. **Open decision: the minimum size of a section.** For now a section is not held back, in the list (`sections` on the overview) or in its readings. The smallest section in the first real list has 5 people. Agree the minimum with the client before a real wave reads by section, then apply it in `company_overview.py` where `section` filters the answers.
 
 ## The instrument
 
@@ -218,6 +224,48 @@ Rules for every format:
 - UTF-8. A CSV that is not UTF-8 is rejected.
 - At most 1 MB and 5 000 data rows. The wave is about 300 people.
 - Other worksheets in an Excel file are not read and are not stored.
+- Sections are optional, see [Sections](#sections).
+
+### Sections
+
+A company may split the list into sections (sectors, stores, leadership groups). A row that is exactly `[Name]` opens a section. Every contact below it belongs to that section until the next tag.
+
+```csv
+contato
+[Administrativo]
+pessoa.um@example.com
++55 19 98765-4321
+[Loja Centro]
+pessoa.dois@example.com
++55 11 3333-4444
+```
+
+Example: [`docs/tool/invitations.sections.csv`](tool/invitations.sections.csv).
+
+- Sections are optional. A file with no `[tag]` is one flat company list and works exactly as before. Nothing changes for it, and its invitations and answers have no section.
+- The tag is the only thing in its row, still one column. The name has 1 to 60 characters. It is kept as written, with the capitalization of its first appearance. `[ADM]` and `[adm]` are the same section.
+- Contacts above the first tag, in a file that has tags, belong to no section. The check reports how many.
+- A tag that is not clean (`[Loja` without the closing bracket, `[]`, a name over 60 characters, a bracket inside the name) rejects the whole file with `bad_section`, and nothing is stored. The contacts under a broken tag would otherwise be filed in the wrong section without anyone noticing.
+- CSV (comma or semicolon) and Excel read sections. JSON has no sections.
+- The same address twice in the file, in one section or in two, keeps its first place and gets one link. The repeat is an issue (below). Nothing moves a person to the other section.
+- The section is stored on the invitation. The link already knows it: the person does not choose or type anything, and `/tool` shows no section. An address that was already invited in this round keeps the section it had. A second file does not move it.
+
+**Check when the file is placed.** `POST /company/invitations/quote` (and the same route under `/company/accounts/{slug}`) stores nothing and answers, besides the price, with:
+
+- `sections`: `[{"name": "ADM", "contacts": 8}]`, in the order of the file. `contacts` is the number of links that section gets: valid, and not a repeat of an earlier row. Empty for a flat file.
+- `outside_section`: contacts above the first tag.
+- `issues`: `[{"code", "value", "sections", "count"}]`. `value` is a number, an email or a section name, and `sections` says where it is. It never holds a person's name: the file has none.
+
+| `code` | Meaning |
+|---|---|
+| `duplicate` | The number or email is in the file more than once. `sections` lists where, first appearance first. |
+| `invalid` | A cell that is not an email or a phone. It is ignored. |
+| `already_invited` | Already in this round. It gets no second link. |
+| `empty_section` | A tag with no valid contact. |
+| `repeated_section` | The same tag twice, read without regard to case. The contacts are joined in one section. |
+| `outside_section` | `count` contacts sit above the first tag. |
+
+`POST /company/invitations` returns the same `sections` and `issues` for the list that was stored. The company page shows both when the file is chosen, before anything is saved, and again after saving.
 
 The JSON shape is one object, not a list of accepted variants:
 
@@ -327,6 +375,7 @@ A successful response looks like this. Tokens are not included.
 | `channel` | `email` or `whatsapp` |
 | `link_token` | secret in the link that was sent |
 | `link_token_hash` | unique, lookup for the later form |
+| `section` | optional group label from the `[Name]` row, `null` for a flat list. The person never sends it |
 | `status` | `pending` or `submitted` |
 | `submitted_at` | set only when status is `submitted` |
 | `sent_at` | when the message left, empty if it never did |
@@ -342,6 +391,7 @@ Unique on `(round_id, email)`. Where `phone` is set, also unique on `(round_id, 
 | `company_id`, `round_id` | the wave, not a person |
 | `submitted_on` | date |
 | `demographics` | the same Anexo B codes as JSON, default `{}` on older rows |
+| `section` | the invitation's section, copied when the answer is saved. `null` for a flat list |
 | `age_band` … `region` | Anexo B codes, null when that question was skipped |
 | `i01` … `i35` | raw marks 1–5, official order |
 

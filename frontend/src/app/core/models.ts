@@ -146,6 +146,12 @@ export interface CompanySectorRow {
   means: { id: string; mean: number }[];
 }
 
+export interface CompanySectionRow {
+  id: string;
+  invited: number;
+  respondents: number;
+}
+
 export interface CompanyDayRow {
   day: string;
   count: number;
@@ -159,7 +165,26 @@ export interface CompanyBandRow {
   maintain: number;
 }
 
-export interface ListQuote {
+export interface SectionCount {
+  name: string;
+  contacts: number;
+}
+
+/** Something to check in a placed file. value is a number, an email or a section name. */
+export interface FileIssue {
+  code: string;
+  value: string;
+  sections: string[];
+  count: number;
+}
+
+export interface FileReport {
+  sections?: SectionCount[];
+  outside_section?: number;
+  issues?: FileIssue[];
+}
+
+export interface ListQuote extends FileReport {
   forms: number;
   unit_cents: number;
   total_cents: number;
@@ -182,7 +207,7 @@ export interface FormQuote {
   charged: boolean;
 }
 
-export interface InvitationUploadResult {
+export interface InvitationUploadResult extends FileReport {
   round_label: string;
   accepted: number;
   ignored_empty: number;
@@ -251,6 +276,10 @@ export interface CompanyOverview {
   sectors: CompanySectorRow[];
   days: CompanyDayRow[];
   bands: CompanyBandRow[];
+  /** The section the figures were cut with. null for the whole company. */
+  section?: string | null;
+  /** Every section of the round. Empty when the company gave none. */
+  sections?: CompanySectionRow[];
 }
 
 export interface ApiStatus {
