@@ -148,6 +148,11 @@ export class ApiService {
     });
   }
 
+  /** The person prefers not to take part: the link is used up and the choice is counted anonymously. */
+  declineTool(token: string): Observable<ToolSubmitResult> {
+    return this.http.post<ToolSubmitResult>(`${this.base}/tool/decline`, { token });
+  }
+
   openTool(token: string): Observable<ToolAccessResult> {
     return this.http.post<ToolAccessResult>(`${this.base}/tool/access`, { token });
   }

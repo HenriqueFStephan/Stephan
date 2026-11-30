@@ -128,8 +128,8 @@ def test_a_list_with_sections_is_checked_stored_answered_and_read_by_section(pos
         body_whole = whole.json()
         assert body_whole["section"] is None
         listed = {row["id"]: row for row in body_whole["sections"]}
-        assert listed[a] == {"id": a, "invited": 2, "respondents": 1}
-        assert listed[b] == {"id": b, "invited": 1, "respondents": 1}
+        assert listed[a] == {"id": a, "invited": 2, "respondents": 1, "declined": 0}
+        assert listed[b] == {"id": b, "invited": 1, "respondents": 1, "declined": 0}
         assert body_whole["respondent_count"] >= 2
 
         only_a = client.get(

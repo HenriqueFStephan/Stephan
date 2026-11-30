@@ -768,7 +768,12 @@ def list_rounds(conn, company_id) -> list[dict[str, Any]]:
             SELECT max(h.submitted_on)
             FROM hse_responses AS h
             WHERE h.round_id = r.id
-          ) AS latest_response_on
+          ) AS latest_response_on,
+          (
+            SELECT count(*)
+            FROM hse_declines AS d
+            WHERE d.round_id = r.id
+          ) AS declined
         FROM company_rounds AS r
         LEFT JOIN invitations AS i ON i.round_id = r.id
         WHERE r.company_id = %s
@@ -792,6 +797,7 @@ def list_rounds(conn, company_id) -> list[dict[str, Any]]:
                 "responded_percent": responded_percent,
                 "waiting_percent": None if responded_percent is None else 100 - responded_percent,
                 "latest_response_on": _day(row["latest_response_on"]),
+                "declined": int(row["declined"]),
             }
         )
     return listed
@@ -845,6 +851,48 @@ def submit_invitation(
     if updated.rowcount != 1:
         raise InvitationAlreadySubmitted()
     return response_id
+
+
+def decline_invitation(conn, token: str, *, declined_on: date) -> None:
+    """The person chose not to take part. The link counts as used, and the choice is counted anonymously.
+
+    For completeness this is like an answer: the invitation is marked submitted and any
+    unfinished draft is dropped. The count goes in hse_declines, which has no invitation
+    id, address, or token, only the round, the day, and the section the link carried.
+    """
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    invitation = conn.execute(
+        """
+        SELECT id, company_id, round_id, status, section
+        FROM invitations
+        WHERE link_token_hash = %s
+        FOR UPDATE
+        """,
+        (digest,),
+    ).fetchone()
+    if invitation is None:
+        raise UnknownInvitation()
+    if invitation["status"] != "pending":
+        raise InvitationAlreadySubmitted()
+    conn.execute(
+        """
+        INSERT INTO hse_declines (id, company_id, round_id, declined_on, section)
+        VALUES (%s, %s, %s, %s, %s)
+        """,
+        (uuid4(), invitation["company_id"], invitation["round_id"], declined_on, invitation["section"]),
+    )
+    conn.execute("DELETE FROM hse_drafts WHERE link_token_hash = %s", (digest,))
+    updated = conn.execute(
+        """
+        UPDATE invitations
+        SET status = 'submitted', submitted_at = now()
+        WHERE id = %s
+          AND status = 'pending'
+        """,
+        (invitation["id"],),
+    )
+    if updated.rowcount != 1:
+        raise InvitationAlreadySubmitted()
 
 
 def record_response(

@@ -44,9 +44,31 @@
         <input type="checkbox" [checked]="agreed" (change)="onAgreeChange($event)" />
         <span>{{ 'tool.consentAgree' | t }}</span>
       </label>
-      <button type="button" class="button button--start" (click)="acceptConsent()" [disabled]="!agreed">
+      <button type="button" class="button button--start" (click)="acceptConsent()" [disabled]="!agreed || declining">
         {{ 'tool.consentNext' | t }}
       </button>
+      <div class="decline" *ngIf="campaign">
+        <button type="button" class="text" *ngIf="!declineAsk" (click)="askDecline()">
+          {{ 'tool.decline' | t }}
+        </button>
+        <ng-container *ngIf="declineAsk">
+          <p class="note">{{ 'tool.declineSure' | t }}</p>
+          <div class="decline__actions">
+            <button type="button" class="button" (click)="confirmDecline()" [disabled]="declining">
+              {{ (declining ? 'tool.declining' : 'tool.declineConfirm') | t }}
+            </button>
+            <button type="button" class="text" (click)="cancelDecline()" [disabled]="declining">
+              {{ 'tool.declineBack' | t }}
+            </button>
+          </div>
+        </ng-container>
+        <p class="error" *ngIf="declineFailed" role="alert">{{ 'tool.declineFailed' | t }}</p>
+      </div>
+    </section>
+
+    <section *ngIf="phase === 'declined'" class="card">
+      <h1>{{ 'tool.declinedTitle' | t }}</h1>
+      <p class="lead">{{ 'tool.declinedLead' | t }}</p>
     </section>
 
     <section *ngIf="phase === 'ask'" class="card">

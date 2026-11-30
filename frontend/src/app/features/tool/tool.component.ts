@@ -18,7 +18,7 @@ import {
 } from './hse-it';
 import { PROFILE_QUESTIONS, profilePayload } from './profile';
 
-type Phase = 'checking' | 'invalid' | 'used' | 'consent' | 'ask' | 'results';
+type Phase = 'checking' | 'invalid' | 'used' | 'consent' | 'ask' | 'results' | 'declined';
 
 const ADVANCE_MS = 180;
 
@@ -49,6 +49,9 @@ export class ToolComponent implements OnInit, OnDestroy {
   draftSaved = false;
   draftFailed = false;
   resumed = false;
+  declineAsk = false;
+  declining = false;
+  declineFailed = false;
 
   private token = '';
   private advanceTimer: number | null = null;
@@ -104,6 +107,46 @@ export class ToolComponent implements OnInit, OnDestroy {
     this.phase = 'ask';
     this.index = 0;
     this.reveal();
+  }
+
+  /** First click on "Prefiro não participar": ask once, because the link is used up afterwards. */
+  askDecline(): void {
+    this.declineAsk = true;
+    this.declineFailed = false;
+  }
+
+  cancelDecline(): void {
+    if (!this.declining) {
+      this.declineAsk = false;
+      this.declineFailed = false;
+    }
+  }
+
+  confirmDecline(): void {
+    if (!this.campaign || !this.declineAsk || this.declining) {
+      return;
+    }
+    this.clearAdvance();
+    this.clearDraftTimer();
+    this.declining = true;
+    this.declineFailed = false;
+    this.api.declineTool(this.token).subscribe({
+      next: () => {
+        this.declining = false;
+        this.draftDirty = false;
+        this.phase = 'declined';
+        this.reveal();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.declining = false;
+        if (this.linkWasUsed(err)) {
+          this.draftDirty = false;
+          this.phase = 'used';
+          return;
+        }
+        this.declineFailed = true;
+      },
+    });
   }
 
   onAgreeChange(event: Event): void {

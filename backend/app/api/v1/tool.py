@@ -22,6 +22,7 @@ from app.services.campaign_store import (
     DemographicRejected,
     InvitationAlreadySubmitted,
     UnknownInvitation,
+    decline_invitation,
     open_pending_invitation,
     save_draft,
     submit_invitation,
@@ -73,6 +74,23 @@ def tool_draft(body: ToolDraftRequest) -> ToolSubmitResponse:
         raise HTTPException(status_code=400, detail={"code": "demographics"}) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail={"code": "answers"}) from exc
+    return ToolSubmitResponse(saved=True)
+
+
+@router.post("/decline", response_model=ToolSubmitResponse)
+def tool_decline(body: ToolAccessRequest) -> ToolSubmitResponse:
+    """The person prefers not to take part. The link is used up and the choice is counted anonymously."""
+    declined_on = datetime.now(timezone.utc).date()
+    try:
+        with connect() as conn:
+            ensure_schema(conn)
+            decline_invitation(conn, body.token, declined_on=declined_on)
+    except DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from exc
+    except UnknownInvitation as exc:
+        raise HTTPException(status_code=404, detail={"code": "unknown_link"}) from exc
+    except InvitationAlreadySubmitted as exc:
+        raise HTTPException(status_code=409, detail={"code": "link_used"}) from exc
     return ToolSubmitResponse(saved=True)
 
 

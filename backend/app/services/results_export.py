@@ -82,10 +82,10 @@ TEXT = {
         "sheet_days": "Dias",
         "sheet_readme": "Leia-me",
         "rounds": ["Rodada", "Aberta em", "Fechada em", "Convidados", "Responderam (%)", "Ainda não (%)",
-                   "Último formulário", "Respondentes"],
+                   "Último formulário", "Respondentes", "Preferiram não participar"],
         "results": ["Rodada", "Seção", "Escala", "Itens", "Respondentes", "Alfa de Cronbach", "Leitura do alfa",
                     "Média (1 a 5)", "Abaixo do p20", "p20–50", "p50–80", "p80 ou mais"],
-        "sections": ["Rodada", "Seção", "Convidados", "Respondentes"],
+        "sections": ["Rodada", "Seção", "Convidados", "Respondentes", "Preferiram não participar"],
         "days": ["Rodada", "Seção", "Dia", "Formulários"],
         "date_format": "dd/mm/yyyy",
         "readme": [
@@ -102,6 +102,7 @@ TEXT = {
             "Média: de 1 a 5, já com os itens negativos invertidos. Quanto maior, mais favorável a condição.",
             "Faixas: quantas pessoas ficam abaixo do percentil 20, entre o 20 e o 50, entre o 50 e o 80, e no 80 ou acima, comparadas à referência do HSE Management Standards Analysis Tool (136 organizações).",
             "Alfa de Cronbach: mede se as perguntas da escala caminham juntas. Fica em branco quando não há pessoas ou respostas suficientes.",
+            "Preferiram não participar: pessoas que abriram o link e escolheram não responder. Contam como link usado (entram em 'Responderam (%)'), mas não são respondentes e não entram em nenhuma média.",
             "Seção: grupo que a empresa marcou na lista com [Nome]. 'Toda a empresa' reúne todas as respostas, com ou sem seção.",
             "Seções muito pequenas permitem reconhecer pessoas. Cuide de quem recebe este arquivo.",
         ],
@@ -115,10 +116,10 @@ TEXT = {
         "sheet_days": "Days",
         "sheet_readme": "Read me",
         "rounds": ["Round", "Opened on", "Closed on", "Invited", "Answered (%)", "Not yet (%)",
-                   "Latest form", "Respondents"],
+                   "Latest form", "Respondents", "Chose not to take part"],
         "results": ["Round", "Section", "Scale", "Items", "Respondents", "Cronbach's alpha", "Alpha reading",
                     "Mean (1 to 5)", "Below p20", "p20–50", "p50–80", "p80 or above"],
-        "sections": ["Round", "Section", "Invited", "Respondents"],
+        "sections": ["Round", "Section", "Invited", "Respondents", "Chose not to take part"],
         "days": ["Round", "Section", "Day", "Forms"],
         "date_format": "yyyy-mm-dd",
         "readme": [
@@ -135,6 +136,7 @@ TEXT = {
             "Mean: from 1 to 5, with the negatively worded items reversed. Higher is the more favorable condition.",
             "Bands: how many people fall below the 20th percentile, between the 20th and 50th, between the 50th and 80th, and at or above the 80th, against the HSE Management Standards Analysis Tool reference (136 organisations).",
             "Cronbach's alpha: whether the questions of the scale move together. Blank when there are not enough people or answers.",
+            "Chose not to take part: people who opened the link and chose not to answer. They count as a used link (inside 'Answered (%)'), but are not respondents and are in no mean.",
             "Section: the group the company marked in the list with [Name]. 'Whole company' is every answer, with or without a section.",
             "A very small section can let people be recognised. Be careful who receives this file.",
         ],
@@ -226,12 +228,16 @@ def build_workbook(
                 row["waiting_percent"],
                 _day(row["latest_response_on"]),
                 whole["respondent_count"],
+                row["declined"],
             ],
             words["date_format"],
         )
         for section in whole.get("sections") or []:
             any_section = True
-            _append(sections_sheet, [label, section["id"], section["invited"], section["respondents"]])
+            _append(
+                sections_sheet,
+                [label, section["id"], section["invited"], section["respondents"], section["declined"]],
+            )
         for section, overview in block["cuts"]:
             name = words["whole"] if section is None else section
             if overview["respondent_count"]:

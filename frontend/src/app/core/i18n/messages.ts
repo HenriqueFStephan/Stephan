@@ -269,7 +269,15 @@ const ptBR = {
   'tool.consentLeadOpen':
     'Sob responsabilidade técnica da psicóloga Renata Cristina Sobral Stephan (CRP 06/76943), esta avaliação cobre fatores psicossociais relacionados ao trabalho, como exigências, autonomia, apoio e relacionamentos, conforme exige a Norma Regulamentadora nº 1.',
   'tool.consentVoluntary':
-    'Participação voluntária. Você pode não responder, pular perguntas ou parar a qualquer momento. Ninguém saberá se você respondeu, e sua decisão não terá nenhuma consequência.',
+    'Participação voluntária. Ninguém saberá se você respondeu, e sua decisão não terá nenhuma consequência.',
+  'tool.decline': 'Prefiro não participar',
+  'tool.declineSure': 'Ao confirmar, este link não poderá mais ser usado para responder.',
+  'tool.declineConfirm': 'Confirmar',
+  'tool.declineBack': 'Voltar',
+  'tool.declining': 'Enviando…',
+  'tool.declineFailed': 'Não foi possível registrar sua escolha agora. Tente de novo em instantes.',
+  'tool.declinedTitle': 'Você decidiu por não responder.',
+  'tool.declinedLead': 'Você já pode fechar esta página',
   'tool.consentIdentity':
     'Sem identificação. O questionário não pede nome, CPF, e-mail ou matrícula. A empresa não tem acesso às respostas individuais, e a Stephan não realiza cruzamento de dados para identificar respondentes.',
   'tool.consentResults':
@@ -381,6 +389,7 @@ const ptBR = {
   'company.statsEmpty': 'Esta rodada ainda não recebeu formulários.',
   'company.statsMissing': 'Essa rodada não está mais disponível.',
   'company.downloadRound': 'Baixar esta rodada (Excel)',
+  'company.colDeclined': 'Preferiram não participar',
   'company.downloadAll': 'Baixar todas as rodadas (Excel)',
   'company.downloading': 'Preparando o arquivo…',
   'company.downloadNote': 'O arquivo tem só os números do grupo (médias, faixas, participação e, se houver, cada seção). Não traz nomes, contatos nem respostas individuais.',
@@ -1024,7 +1033,15 @@ export const en: Record<MsgKey, string> = {
   'tool.consentLeadOpen':
     'Under the technical responsibility of psychologist Renata Cristina Sobral Stephan (CRP 06/76943), this assessment covers work-related psychosocial factors, such as demands, autonomy, support, and relationships, as required by Regulatory Standard No. 1.',
   'tool.consentVoluntary':
-    'Voluntary participation. You may choose not to answer, skip questions, or stop at any time. No one will know whether you responded, and your decision will have no consequence.',
+    'Voluntary participation. No one will know whether you responded, and your decision will have no consequence.',
+  'tool.decline': 'I prefer not to take part',
+  'tool.declineSure': 'Once you confirm, this link can no longer be used to respond.',
+  'tool.declineConfirm': 'Confirm',
+  'tool.declineBack': 'Back',
+  'tool.declining': 'Sending…',
+  'tool.declineFailed': 'Your choice could not be recorded right now. Please try again shortly.',
+  'tool.declinedTitle': 'You decided not to respond.',
+  'tool.declinedLead': 'You can now close this page',
   'tool.consentIdentity':
     'No identification. The questionnaire does not ask for a name, CPF, email, or employee number. The company has no access to individual answers, and Stephan does not cross-check data to identify respondents.',
   'tool.consentResults':
@@ -1135,6 +1152,7 @@ export const en: Record<MsgKey, string> = {
   'company.statsEmpty': 'This round has not received any forms yet.',
   'company.statsMissing': 'That round is no longer available.',
   'company.downloadRound': 'Download this round (Excel)',
+  'company.colDeclined': 'Chose not to take part',
   'company.downloadAll': 'Download all rounds (Excel)',
   'company.downloading': 'Preparing the file…',
   'company.downloadNote': 'The file has only the group numbers (means, bands, participation and, if there are any, each section). It has no names, contacts or individual answers.',

@@ -55,6 +55,10 @@ describe('ToolComponent', () => {
     expect(text()).not.toContain('Faixa Etária');
   });
 
+  it('has no "Prefiro não participar" without a link, since there is nothing to count', () => {
+    expect(fixture.nativeElement.textContent).not.toContain('Prefiro não participar');
+  });
+
   it('advances after a choice and can step back', fakeAsync(() => {
     openQuestions(fixture);
 
@@ -112,6 +116,87 @@ describe('ToolComponent campaign draft', () => {
     fixture.detectChanges();
     expect(text()).toContain('1 de 35');
     expect(text()).toContain('Sei claramente o que é esperado de mim no trabalho.');
+  });
+
+  describe('preferring not to take part', () => {
+    const text = (): string => fixture.nativeElement.textContent as string;
+    const button = (label: string): HTMLButtonElement | undefined =>
+      (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find((item) =>
+        item.textContent?.includes(label),
+      );
+
+    beforeEach(() => {
+      http.expectOne('http://localhost:8000/api/v1/tool/access').flush({
+        state: 'ready',
+        company_name: 'Oficina Ltda',
+        draft: null,
+      });
+      fixture.detectChanges();
+    });
+
+    it('uses the shorter voluntary sentence and offers the choice on the first page', () => {
+      expect(text()).toContain('Participação voluntária. Ninguém saberá se você respondeu, e sua decisão não terá nenhuma consequência.');
+      expect(text()).not.toContain('Você pode não responder, pular perguntas ou parar a qualquer momento');
+      expect(button('Prefiro não participar')).toBeDefined();
+    });
+
+    it('asks once, can go back, and then counts the choice and shows the closing page', () => {
+      button('Prefiro não participar')!.click();
+      fixture.detectChanges();
+      expect(text()).toContain('Ao confirmar, este link não poderá mais ser usado para responder.');
+      expect(button('Prefiro não participar')).toBeUndefined();
+
+      button('Voltar')!.click();
+      fixture.detectChanges();
+      expect(button('Prefiro não participar')).toBeDefined();
+      http.expectNone('http://localhost:8000/api/v1/tool/decline');
+
+      button('Prefiro não participar')!.click();
+      fixture.detectChanges();
+      button('Confirmar')!.click();
+      const request = http.expectOne('http://localhost:8000/api/v1/tool/decline');
+      expect(request.request.body).toEqual({ token: 'campaign-token-1' });
+      request.flush({ saved: true });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.phase).toBe('declined');
+      expect(text()).toContain('Você decidiu por não responder.');
+      expect(text()).toContain('Você já pode fechar esta página');
+      expect(text()).not.toContain('Li e concordo');
+      expect(button('Prefiro não participar')).toBeUndefined();
+    });
+
+    it('does not send twice while it is going', () => {
+      button('Prefiro não participar')!.click();
+      fixture.detectChanges();
+      fixture.componentInstance.confirmDecline();
+      fixture.componentInstance.confirmDecline();
+      http.expectOne('http://localhost:8000/api/v1/tool/decline').flush({ saved: true });
+    });
+
+    it('treats a link that was already used as used, and keeps the page on a failure', () => {
+      button('Prefiro não participar')!.click();
+      fixture.detectChanges();
+      button('Confirmar')!.click();
+      http
+        .expectOne('http://localhost:8000/api/v1/tool/decline')
+        .flush({ detail: { code: 'link_used' } }, { status: 409, statusText: 'Conflict' });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.phase).toBe('used');
+    });
+
+    it('says so when the choice could not be recorded, and lets the person try again', () => {
+      button('Prefiro não participar')!.click();
+      fixture.detectChanges();
+      button('Confirmar')!.click();
+      http
+        .expectOne('http://localhost:8000/api/v1/tool/decline')
+        .flush({}, { status: 503, statusText: 'Unavailable' });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.phase).toBe('consent');
+      expect(text()).toContain('Não foi possível registrar sua escolha agora');
+      expect(button('Confirmar')!.disabled).toBeFalse();
+    });
   });
 
   it('restores a draft on the saved question and can save it again', () => {

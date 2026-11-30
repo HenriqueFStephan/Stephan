@@ -378,6 +378,8 @@ class CompanySectionRow(BaseModel):
     id: str
     invited: int
     respondents: int
+    # People of this section who chose not to take part. They count as answered for the link.
+    declined: int = 0
 
 
 class CompanyOverview(BaseModel):
@@ -395,6 +397,8 @@ class CompanyOverview(BaseModel):
     # `sections` lists every section of the round and is empty when the company gave none.
     section: str | None = None
     sections: list[CompanySectionRow] = []
+    # People who chose not to take part (in the section, when one is picked). Not in respondent_count.
+    declined: int = 0
 
 
 class SectionCount(BaseModel):
@@ -523,6 +527,8 @@ class CompanyRoundRow(BaseModel):
     responded_percent: int | None
     waiting_percent: int | None
     latest_response_on: str | None
+    # People who opened the link and chose not to take part. They count as answered here.
+    declined: int = 0
 
 
 class HealthResponse(BaseModel):

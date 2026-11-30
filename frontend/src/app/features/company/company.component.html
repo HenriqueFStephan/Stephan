@@ -569,6 +569,7 @@
               <th scope="col">{{ 'company.colInvited' | t }}</th>
               <th scope="col">{{ 'company.respondedShare' | t }}</th>
               <th scope="col">{{ 'company.waitingShare' | t }}</th>
+              <th scope="col">{{ 'company.colDeclined' | t }}</th>
               <th scope="col">{{ 'company.colLatest' | t }}</th>
             </tr>
           </thead>
@@ -580,6 +581,7 @@
               <td>{{ round.invited }}</td>
               <td>{{ shareText(round.responded_percent) }}</td>
               <td>{{ shareText(round.waiting_percent) }}</td>
+              <td>{{ round.declined ?? 0 }}</td>
               <td>{{ round.latest_response_on ? formatIso(round.latest_response_on) : '—' }}</td>
             </tr>
           </tbody>

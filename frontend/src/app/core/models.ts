@@ -269,6 +269,8 @@ export interface CompanyRoundRow {
   responded_percent: number | null;
   waiting_percent: number | null;
   latest_response_on: string | null;
+  /** People who opened the link and chose not to take part. Counted as answered in the percentages. */
+  declined?: number;
 }
 
 export interface CompanyOverview {

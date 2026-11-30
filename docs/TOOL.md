@@ -116,6 +116,15 @@ Do not add name or job title unless that is decided later, in writing, as its ow
 
 At submit time the form looks up the invitation by `link_token_hash`, as before, and the same transaction copies that invitation's `section` onto the new `hse_responses` row. The section is not in the request body, the draft, or the link. It is a group label shared by many people, like `company_id`. It does not make a person traceable by itself, but it narrows the group: see the next section. `hse_drafts` has no section column, because a draft is read back through its invitation.
 
+## Preferring not to take part
+
+Taking part is optional, so the first page of the form (with a link, not the open practice page) has a quiet "Prefiro não participar" button. It asks once ("Ao confirmar, este link não poderá mais ser usado para responder."), then calls `POST /tool/decline` with the token and shows a closing page: "Você decidiu por não responder. Você já pode fechar esta página".
+
+- **For the link it is like an answer.** `decline_invitation` (in `campaign_store.py`) locks the invitation, drops any unfinished draft, and sets `status = 'submitted'`, so the link is used up (`/tool/access`, `/tool/responses`, and `/tool/decline` all return `409 link_used` afterwards) and the person counts in "answered" and in the percentages.
+- **The choice is counted anonymously**, in `hse_declines`: `id`, `company_id`, `round_id`, `declined_on`, and the `section` the invitation carried. It has no invitation id, address, or token, the same rule as `hse_responses`, so nothing says whether a used link was an answer or a decline. A decline is not a respondent: it is in no mean, no band, and not in `respondent_count`.
+- **Where the number shows.** `declined` on each round (`GET /company/rounds`), on the overview (for the section when one is picked), and on each `sections` entry. The Excel download has it on the Rodadas and Seções sheets. The rounds table on the company page has a column for it.
+- A short section can let a decline be attributed too, so the open decision on the minimum section size below covers this number as well.
+
 ## Re-identification inside one company
 
 About 300 people is still a small workplace. Age band together with gender, sector, region, or leadership can point at one person even when the row has no name. The company page must stay an aggregate. Do not add a person list of answers, a raw export, or a single-form view. The invitation list (who has not finished) is a separate list and must not be shown beside an answer.

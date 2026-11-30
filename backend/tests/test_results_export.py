@@ -199,8 +199,8 @@ def test_each_section_has_its_own_rows_and_a_hostile_name_is_only_text(postgres,
         book = _book(client.get("/api/v1/company/results/export", params={"round": label}, headers=headers))
         assert "Seções" in book.sheetnames
         sections = {row[1]: row for row in _rows(book["Seções"])}
-        assert sections[plain][2:] == [1, 1]
-        assert sections[hostile][2:] == [1, 1]
+        assert sections[plain][2:] == [1, 1, 0]
+        assert sections[hostile][2:] == [1, 1, 0]
         results = _rows(book["Resultados"])
         assert {row[1] for row in results} >= {"Toda a empresa", plain, hostile}
         assert [row for row in results if row[1] == plain and row[2] == "Conjunto das 35 perguntas"][0][4] == 1

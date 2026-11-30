@@ -65,9 +65,9 @@ The API is `GET /company/results/export?round=…&lang=…` (the signed-in compa
 
 The workbook is built in `backend/app/services/results_export.py` from the same numbers as the page (`overview_for_round`), so a figure in the file is the figure on screen:
 
-- **Rodadas**: opening and closing dates (or "open"), invited, percent responded, percent waiting, date of the latest response, and the number of complete forms.
+- **Rodadas**: opening and closing dates (or "open"), invited, percent responded, percent waiting, date of the latest response, the number of complete forms, and how many people chose not to take part. Those who chose not to take part count inside "percent responded" (their link is used) but are not respondents and are in no mean.
 - **Resultados**: for each round, the whole company and then each section: the 35 questions together and the seven scales, with alpha, group mean, and how many people sit in each band (p20, p50, p80). Numbers are real numeric cells, so Excel in any locale sums and charts them.
-- **Seções**: only if the round has sections. Invited and respondents per section.
+- **Seções**: only if the round has sections. Invited, respondents, and those who chose not to take part, per section.
 - **Dias**: forms submitted per day.
 - **Leia-me**: what the file is and how to read the bands.
 

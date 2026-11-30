@@ -497,3 +497,16 @@ CREATE TABLE IF NOT EXISTS form_charges (
     status text NOT NULL DEFAULT 'quoted',
     created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- A person who chose not to take part. Anonymous, like hse_responses: no invitation id,
+-- no address, no token. The link itself is marked used, and nothing says which kind of
+-- use it was. section is the group label the invitation carried.
+CREATE TABLE IF NOT EXISTS hse_declines (
+    id uuid PRIMARY KEY,
+    company_id uuid NOT NULL REFERENCES companies (id),
+    round_id uuid NOT NULL REFERENCES company_rounds (id),
+    declined_on date NOT NULL,
+    section text CHECK (section IS NULL OR char_length(section) BETWEEN 1 AND 60)
+);
+CREATE INDEX IF NOT EXISTS hse_declines_round_section
+    ON hse_declines (round_id, section);

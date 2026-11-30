@@ -77,6 +77,18 @@ def overview_for_round(
     )
     overview["section"] = section
     overview["sections"] = sections
+    overview["declined"] = int(
+        conn.execute(
+            f"""
+            SELECT count(*) AS n
+            FROM hse_declines
+            WHERE company_id = %s
+              AND round_id = %s
+              {scope}
+            """,
+            params,
+        ).fetchone()["n"]
+    )
     return overview
 
 
@@ -111,11 +123,26 @@ def _sections_of_round(conn, company_id, round_id) -> list[dict]:
             (company_id, round_id),
         ).fetchall()
     }
+    declined = {
+        row["section"]: int(row["declined"])
+        for row in conn.execute(
+            """
+            SELECT section, count(*) AS declined
+            FROM hse_declines
+            WHERE company_id = %s
+              AND round_id = %s
+              AND section IS NOT NULL
+            GROUP BY section
+            """,
+            (company_id, round_id),
+        ).fetchall()
+    }
     return [
         {
             "id": row["section"],
             "invited": int(row["invited"]),
             "respondents": answered.get(row["section"], 0),
+            "declined": declined.get(row["section"], 0),
         }
         for row in invited
     ]
