@@ -8,6 +8,7 @@ by token hash, and that id is not copied onto the answer.
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -119,6 +120,14 @@ class UnknownInvitation(Exception):
     """No invitation has this token."""
 
 
+class RoundHasUnsent(Exception):
+    """The open round still has forms that have not left, so closing it would strand them."""
+
+    def __init__(self, count: int) -> None:
+        super().__init__(count)
+        self.count = count
+
+
 class InvitationAlreadySubmitted(Exception):
     """This link was already used."""
 
@@ -143,6 +152,69 @@ def ensure_open_round(conn, company_id) -> None:
         """,
         (uuid4(), company_id, company_id),
     )
+
+
+_TRAILING_NUMBER = re.compile(r"^(.*?)(\d+)$")
+
+
+def next_round_label(existing: set[str], latest: str) -> str:
+    """The label after `latest`: the number at its end goes up by one ("4" -> "5", "rodada-1" -> "rodada-2").
+
+    A label with no number at its end continues as "rodada-N". A label already taken is skipped.
+    """
+    match = _TRAILING_NUMBER.match(latest)
+    if match:
+        prefix, number = match.group(1), int(match.group(2))
+    else:
+        prefix, number = "rodada-", len(existing)
+    while True:
+        number += 1
+        candidate = f"{prefix}{number}"
+        if candidate not in existing:
+            return candidate
+
+
+def close_round_and_open_next(conn, company_id) -> dict[str, Any]:
+    """Close this company's open round and open the next one, in one step.
+
+    The next label continues the last one. Both dates are today. A company whose rounds
+    are all closed (so it has no open one) just gets the next round opened. A company that
+    never had a round raises NoOpenRound. Forms that were placed but have not been sent
+    stay tied to the round they were placed in, so closing then raises RoundHasUnsent
+    and changes nothing: send them (or retry the failed ones) first.
+    """
+    # One close at a time per company, so two clicks cannot open two rounds.
+    conn.execute("SELECT id FROM companies WHERE id = %s FOR UPDATE", (company_id,))
+    rounds = conn.execute(
+        """
+        SELECT id, label, closed_on
+        FROM company_rounds
+        WHERE company_id = %s
+        ORDER BY opened_on DESC, created_at DESC
+        """,
+        (company_id,),
+    ).fetchall()
+    if not rounds:
+        raise NoOpenRound()
+    current = next((row for row in rounds if row["closed_on"] is None), None)
+    if current is not None:
+        unsent = conn.execute(
+            """
+            SELECT count(*) AS n
+            FROM invitations
+            WHERE round_id = %s AND status = 'pending' AND sent_at IS NULL
+            """,
+            (current["id"],),
+        ).fetchone()["n"]
+        if unsent:
+            raise RoundHasUnsent(int(unsent))
+        conn.execute("UPDATE company_rounds SET closed_on = CURRENT_DATE WHERE id = %s", (current["id"],))
+    label = next_round_label({row["label"] for row in rounds}, (current or rounds[0])["label"])
+    conn.execute(
+        "INSERT INTO company_rounds (id, company_id, label, opened_on) VALUES (%s, %s, %s, CURRENT_DATE)",
+        (uuid4(), company_id, label),
+    )
+    return {"closed_label": current["label"] if current is not None else None, "opened_label": label}
 
 
 def preview_invitations(conn, company_id, parsed: ParsedInvitations) -> dict[str, Any]:
@@ -701,7 +773,7 @@ def list_rounds(conn, company_id) -> list[dict[str, Any]]:
         LEFT JOIN invitations AS i ON i.round_id = r.id
         WHERE r.company_id = %s
         GROUP BY r.id
-        ORDER BY r.opened_on DESC, r.label DESC
+        ORDER BY r.opened_on DESC, r.created_at DESC
         """,
         (company_id,),
     ).fetchall()

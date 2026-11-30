@@ -5,7 +5,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { I18nService } from '../../core/i18n';
-import { CompanyOverview } from '../../core/models';
+import { CompanyOverview, RoundClosed } from '../../core/models';
 import { CompanyComponent } from './company.component';
 
 const PASSAGE_KEY = 'stephan-company-passage';
@@ -26,6 +26,9 @@ const overview: CompanyOverview = {
   bands: [{ id: 'demands', urgent: 40, improve: 30, good: 20, maintain: 10 }],
 };
 
+// A close that never answers, to see that a second click does nothing.
+const NEVER_CLOSES = new Observable<RoundClosed>(() => undefined);
+
 // A download that never answers, to see the buttons while it runs.
 const NEVER_RESPONDS = new Observable<HttpResponse<Blob>>(() => undefined);
 
@@ -45,6 +48,8 @@ describe('CompanyComponent', () => {
       'getCompanyAccounts',
       'downloadCompanyResults',
       'downloadAccountResults',
+      'closeCompanyRound',
+      'closeAccountRound',
       'quoteCompanyAccountInvitations',
       'uploadCompanyAccountInvitations',
       'sendCompanyAccountInvitations',
@@ -872,6 +877,140 @@ describe('CompanyComponent', () => {
       api.getCompanyAccounts.calls.reset();
       signIn('hse-it');
       expect(button('Baixar resultados')).toBeUndefined();
+    });
+  });
+
+  describe('closing the round', () => {
+    function signIn(slug: string): CompanyComponent {
+      api.loginCompany.and.returnValue(
+        of({ success: true, passage: 'clearance', company_name: 'Empresa', company_slug: slug }),
+      );
+      const component = create();
+      fixture.detectChanges();
+      component.username = 'someone';
+      component.password = 'secret';
+      component.login();
+      fixture.detectChanges();
+      return component;
+    }
+
+    function button(text: string): HTMLButtonElement | undefined {
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find((item) =>
+        item.textContent?.includes(text),
+      ) as HTMLButtonElement | undefined;
+    }
+
+    const nextRounds = [
+      {
+        label: 'rodada-2',
+        opened_on: '2026-11-30',
+        closed_on: null,
+        invited: 0,
+        responded_percent: null,
+        waiting_percent: null,
+        latest_response_on: null,
+      },
+      {
+        label: 'rodada-1',
+        opened_on: '2026-08-03',
+        closed_on: '2026-11-30',
+        invited: 10,
+        responded_percent: 100,
+        waiting_percent: 0,
+        latest_response_on: '2026-11-20',
+      },
+    ];
+
+    it('asks first, then closes the admin round and shows the new one', () => {
+      const component = signIn('internal');
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.close-box')).toBeNull();
+
+      button('Encerrar a rodada atual')!.click();
+      fixture.detectChanges();
+      expect(root.querySelector('.close-box')?.textContent).toContain('Encerrar a rodada rodada-1 e abrir a próxima?');
+      expect(api.closeCompanyRound).not.toHaveBeenCalled();
+
+      button('Cancelar')!.click();
+      fixture.detectChanges();
+      expect(root.querySelector('.close-box')).toBeNull();
+      expect(api.closeCompanyRound).not.toHaveBeenCalled();
+
+      button('Encerrar a rodada atual')!.click();
+      fixture.detectChanges();
+      api.closeCompanyRound.and.returnValue(of({ closed_label: 'rodada-1', opened_label: 'rodada-2' }));
+      api.getCompanyRounds.and.returnValue(of(nextRounds));
+      button('Sim, encerrar')!.click();
+      fixture.detectChanges();
+
+      expect(api.closeCompanyRound).toHaveBeenCalledOnceWith('clearance');
+      expect(component.selectedRound).toBe('rodada-2');
+      expect(component.openRoundLabel()).toBe('rodada-2');
+      expect(root.querySelector('.close-box')).toBeNull();
+      expect(root.querySelector('.close-done')?.textContent).toContain('Rodada rodada-1 encerrada. A rodada rodada-2 está aberta.');
+      expect(root.querySelector('#rounds-title')?.closest('section')?.textContent).toContain('rodada-2');
+    });
+
+    it('closes the round of one company from the accounts list', () => {
+      api.getCompanyAccounts.and.returnValue(
+        of([{ slug: 'cnpj-1', name: 'Acme Ltda', username: 'a@acme.com', email: 'a@acme.com', held: 0 }]),
+      );
+      signIn('internal');
+      const root = fixture.nativeElement as HTMLElement;
+      api.getCompanyAccounts.calls.reset();
+
+      button('Encerrar rodada')!.click();
+      fixture.detectChanges();
+      expect(root.querySelector('.accounts .close-box')?.textContent).toContain('Encerrar a rodada aberta de Acme Ltda');
+
+      api.closeAccountRound.and.returnValue(of({ closed_label: '3', opened_label: '4' }));
+      button('Sim, encerrar')!.click();
+      fixture.detectChanges();
+      expect(api.closeAccountRound).toHaveBeenCalledOnceWith('clearance', 'cnpj-1');
+      expect(api.closeCompanyRound).not.toHaveBeenCalled();
+      expect(api.getCompanyAccounts).toHaveBeenCalledTimes(1);
+      expect(root.querySelector('.accounts .close-done')?.textContent).toContain('Rodada 3 encerrada. A rodada 4 está aberta.');
+    });
+
+    it('says why a round cannot close yet, and leaves the question open', () => {
+      const component = signIn('internal');
+      const root = fixture.nativeElement as HTMLElement;
+      button('Encerrar a rodada atual')!.click();
+      api.closeCompanyRound.and.returnValue(
+        throwError(
+          () => new HttpErrorResponse({ status: 409, error: { detail: { code: 'unsent_invitations', count: 3 } } }),
+        ),
+      );
+      component.confirmClose();
+      fixture.detectChanges();
+      expect(root.querySelector('.close-box [role="alert"]')?.textContent).toContain(
+        'Ainda há 3 formulário(s) colocado(s) que não foram enviados',
+      );
+      expect(component.closeAsk).toBe('own');
+      expect(component.closing).toBeFalse();
+      expect(component.openRoundLabel()).toBe('rodada-1');
+    });
+
+    it('signs out on 401, and does not close twice while one is running', () => {
+      const component = signIn('internal');
+      component.askClose('own');
+      api.closeCompanyRound.and.returnValue(NEVER_CLOSES);
+      component.confirmClose();
+      component.confirmClose();
+      expect(api.closeCompanyRound).toHaveBeenCalledTimes(1);
+      expect(component.closing).toBeTrue();
+
+      component.closing = false;
+      api.closeCompanyRound.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+      component.confirmClose();
+      expect(sessionStorage.getItem(PASSAGE_KEY)).toBeNull();
+    });
+
+    it('gives a company login no way to close a round', () => {
+      signIn('hse-it');
+      expect(button('Encerrar a rodada atual')).toBeUndefined();
+      expect(button('Encerrar rodada')).toBeUndefined();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.close-box')).toBeNull();
     });
   });
 

@@ -80,6 +80,25 @@
       </div>
     </ng-template>
 
+    <ng-template #closeBox let-scope let-name="name">
+      <div class="close-box" *ngIf="closeAsk === scope" role="group">
+        <p>
+          {{ (scope === 'own' ? 'company.closeConfirmOwn' : 'company.closeConfirmAccount') | t:{ label: openRoundLabel(), name: name } }}
+        </p>
+        <p class="note">{{ 'company.closeNote' | t }}</p>
+        <div class="close-box__actions">
+          <button type="button" class="button" [disabled]="closing" (click)="confirmClose()">
+            {{ (closing ? 'company.closing' : 'company.closeConfirmYes') | t }}
+          </button>
+          <button type="button" class="button" [disabled]="closing" (click)="cancelClose()">
+            {{ 'company.sendCancel' | t }}
+          </button>
+        </div>
+        <p class="error" *ngIf="closeErrorKey" role="alert">{{ closeErrorKey | t:{ count: closeErrorCount } }}</p>
+      </div>
+      <p class="note close-done" *ngIf="closeDone?.scope === scope" role="status">{{ closeDoneText() }}</p>
+    </ng-template>
+
     <section class="card" *ngIf="isAdmin()" aria-labelledby="accounts-title">
       <h2 id="accounts-title">{{ 'company.accountsTitle' | t }}</h2>
       <p class="note">{{ 'company.accountsLead' | t }}</p>
@@ -111,8 +130,14 @@
               >
                 {{ (downloading === account.slug ? 'company.downloading' : 'company.accountsDownload') | t }}
               </button>
+              <button type="button" class="button" [disabled]="closing" (click)="askClose(account.slug)">
+                {{ 'company.accountsCloseRound' | t }}
+              </button>
             </div>
           </div>
+          <ng-container
+            *ngTemplateOutlet="closeBox; context: { $implicit: account.slug, name: account.name }"
+          ></ng-container>
 
           <div class="accounts__panel" *ngIf="behalfSlug === account.slug && behalfAction === 'place'">
             <div class="file-row">
@@ -526,6 +551,14 @@
         <p class="note">{{ 'company.downloadNote' | t }}</p>
       </div>
       <p class="error" *ngIf="downloadErrorKey" role="alert">{{ downloadErrorKey | t }}</p>
+      <div class="downloads" *ngIf="isAdmin() && rounds?.length">
+        <button type="button" class="button" [disabled]="closing" (click)="askClose('own')">
+          {{ 'company.closeRound' | t }}
+        </button>
+      </div>
+      <ng-container *ngIf="isAdmin()">
+        <ng-container *ngTemplateOutlet="closeBox; context: { $implicit: 'own', name: '' }"></ng-container>
+      </ng-container>
       <div class="table-wrap" *ngIf="rounds?.length">
         <table>
           <thead>

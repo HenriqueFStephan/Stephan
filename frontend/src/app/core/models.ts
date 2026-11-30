@@ -255,6 +255,12 @@ export interface InvitationRetryResult {
   not_sent: string[];
 }
 
+/** The round that was closed (null when none was open) and the one that is open now. */
+export interface RoundClosed {
+  closed_label: string | null;
+  opened_label: string;
+}
+
 export interface CompanyRoundRow {
   label: string;
   opened_on: string;

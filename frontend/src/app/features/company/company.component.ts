@@ -16,6 +16,7 @@ import {
   FileIssue,
   InvitationUploadResult,
   ListQuote,
+  RoundClosed,
   ScheduledSend,
   SendFormsRequest,
   SendFormsResult,
@@ -137,6 +138,12 @@ export class CompanyComponent implements OnInit {
   /** Which download is running: 'round', 'all', or the slug of the account the admin picked. */
   downloading = '';
   downloadErrorKey = '';
+  /** Where the close-the-round question is open: 'own' for the admin's round, or a company slug. */
+  closeAsk = '';
+  closing = false;
+  closeErrorKey = '';
+  closeErrorCount = 0;
+  closeDone: { scope: string; result: RoundClosed } | null = null;
   private statsRequest = 0;
   alphaOpen = false;
   reading: (typeof this.readings)[number]['id'] = 'dimensions';
@@ -226,6 +233,10 @@ export class CompanyComponent implements OnInit {
     this.statsErrorKey = '';
     this.downloading = '';
     this.downloadErrorKey = '';
+    this.closeAsk = '';
+    this.closing = false;
+    this.closeErrorKey = '';
+    this.closeDone = null;
     this.alphaOpen = false;
     this.phase = 'login';
   }
@@ -912,6 +923,97 @@ export class CompanyComponent implements OnInit {
     }
     this.selectedSection = name;
     this.showRoundStats(true);
+  }
+
+  /** The label of the round that is open now, or '' when every round is closed. */
+  openRoundLabel(): string {
+    return this.rounds?.find((round) => !round.closed_on)?.label ?? '';
+  }
+
+  /** Opens or shuts the question "close this round and start the next?". 'own' is the admin's round. */
+  askClose(scope: string): void {
+    if (this.closing) {
+      return;
+    }
+    this.closeDone = null;
+    this.closeErrorKey = '';
+    this.closeAsk = this.closeAsk === scope ? '' : scope;
+  }
+
+  cancelClose(): void {
+    if (!this.closing) {
+      this.closeAsk = '';
+      this.closeErrorKey = '';
+    }
+  }
+
+  closeDoneText(): string {
+    const done = this.closeDone?.result;
+    if (!done) {
+      return '';
+    }
+    return this.i18n.t(done.closed_label ? 'company.closeDone' : 'company.closeOpened', {
+      closed: done.closed_label ?? '',
+      opened: done.opened_label,
+    });
+  }
+
+  confirmClose(): void {
+    const scope = this.closeAsk;
+    const passage = this.readPassage();
+    if (!scope || !passage || this.closing) {
+      return;
+    }
+    this.closing = true;
+    this.closeErrorKey = '';
+    const call$ = scope === 'own' ? this.api.closeCompanyRound(passage) : this.api.closeAccountRound(passage, scope);
+    call$.subscribe({
+      next: (result) => {
+        this.closing = false;
+        this.closeAsk = '';
+        this.closeDone = { scope, result };
+        if (scope === 'own') {
+          this.afterOwnRoundClosed(passage, result);
+        } else {
+          this.loadAccounts(passage);
+        }
+      },
+      error: (err: HttpErrorResponse) => {
+        this.closing = false;
+        if (err.status === 401) {
+          this.logout();
+          return;
+        }
+        const detail = err.error && err.error.detail;
+        const code = detail && typeof detail === 'object' ? String(detail.code ?? '') : '';
+        this.closeErrorCount = detail && typeof detail === 'object' ? Number(detail.count ?? 0) : 0;
+        this.closeErrorKey =
+          code === 'unsent_invitations'
+            ? 'company.closeUnsent'
+            : code === 'no_open_round' || code === 'company_not_found'
+              ? 'company.closeNone'
+              : err.status === 0 || err.status === 503
+                ? 'company.unreachable'
+                : 'company.closeFailed';
+      },
+    });
+  }
+
+  /** The admin's own round moved on: show the new round, with nothing of the old one left open. */
+  private afterOwnRoundClosed(passage: string, result: RoundClosed): void {
+    this.statsRequest += 1;
+    this.statsLoading = false;
+    this.overview = null;
+    this.statsRound = '';
+    this.selectedSection = '';
+    this.statsSection = '';
+    this.statsErrorKey = '';
+    this.alphaOpen = false;
+    this.selectedRound = result.opened_label;
+    this.preview = null;
+    this.inviteResult = null;
+    this.refreshRounds(passage);
+    this.refreshUnsent(passage);
   }
 
   /** The group figures as a workbook: the picked round, or every round in one file. */

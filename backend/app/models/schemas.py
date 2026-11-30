@@ -508,6 +508,13 @@ class SendFormsResult(BaseModel):
     immediate: bool
 
 
+class RoundClosed(BaseModel):
+    """The round that was closed (None when the company had none open) and the one now open."""
+
+    closed_label: str | None
+    opened_label: str
+
+
 class CompanyRoundRow(BaseModel):
     label: str
     opened_on: str

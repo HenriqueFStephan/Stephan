@@ -19,6 +19,7 @@ import {
   CompanyLoginResponse,
   CompanyOverview,
   CompanyRoundRow,
+  RoundClosed,
   FormQuote,
   InvitationRoster,
   ListQuote,
@@ -118,6 +119,20 @@ export class ApiService {
       params: { lang },
       observe: 'response',
       responseType: 'blob',
+    });
+  }
+
+  /** Admin only: close the open round of the admin's own company and start the next. */
+  closeCompanyRound(passage: string): Observable<RoundClosed> {
+    return this.http.post<RoundClosed>(`${this.base}/company/rounds/close`, null, {
+      headers: new HttpHeaders({ 'X-Company-Token': passage }),
+    });
+  }
+
+  /** Admin only: the same for one company in the accounts list. */
+  closeAccountRound(passage: string, slug: string): Observable<RoundClosed> {
+    return this.http.post<RoundClosed>(`${this.base}/company/accounts/${encodeURIComponent(slug)}/rounds/close`, null, {
+      headers: new HttpHeaders({ 'X-Company-Token': passage }),
     });
   }
 

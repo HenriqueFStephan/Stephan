@@ -23,6 +23,7 @@ from app.models.schemas import (
     CompanyOverview,
     CompanyRoundRow,
     FormQuote,
+    RoundClosed,
     InvitationRetryResult,
     ListQuote,
     InvitationRoster,
@@ -36,8 +37,10 @@ from app.services.campaign_store import (
     ChargeNotFound,
     NoOpenRound,
     NothingToSend,
+    RoundHasUnsent,
     VideoNotConfigured,
     add_invitations,
+    close_round_and_open_next,
     choose_form_charge,
     list_invitations,
     preview_invitations,
@@ -305,6 +308,38 @@ def company_rounds(session: CompanySession = Depends(require_company_token)) -> 
     except DatabaseUnavailable as exc:
         raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from exc
     return [CompanyRoundRow.model_validate(row) for row in rows]
+
+
+def _close_round(company_id) -> RoundClosed:
+    try:
+        with connect() as conn:
+            ensure_schema(conn)
+            done = close_round_and_open_next(conn, company_id)
+    except DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from exc
+    except NoOpenRound as exc:
+        raise HTTPException(status_code=409, detail={"code": "no_open_round"}) from exc
+    except RoundHasUnsent as exc:
+        raise HTTPException(status_code=409, detail={"code": "unsent_invitations", "count": exc.count}) from exc
+    return RoundClosed.model_validate(done)
+
+
+@router.post("/rounds/close", response_model=RoundClosed)
+def close_own_round(session: CompanySession = Depends(require_internal)) -> RoundClosed:
+    """Close the admin's own open round and start the next one."""
+    return _close_round(session.company_id)
+
+
+@router.post("/accounts/{slug}/rounds/close", response_model=RoundClosed)
+def close_account_round(slug: str, _session: CompanySession = Depends(require_internal)) -> RoundClosed:
+    """Close that company's open round and start the next one. Only the internal login can."""
+    try:
+        with connect() as conn:
+            ensure_schema(conn)
+            company_id, _slug = _company_by_slug(conn, slug)
+    except DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from exc
+    return _close_round(company_id)
 
 
 def _parsed_upload(file: UploadFile):

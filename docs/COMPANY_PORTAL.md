@@ -21,6 +21,16 @@ Signed in as `admin`, the page lists every company. Placing a list or sending th
 
 The charts on the page are still the simulated wave. The company name above them is the account that signed in.
 
+## Closing a round
+
+A company has one open round at a time (a database rule). The admin moves a company on to the next one with a button, because until now nothing did: a fully answered round kept taking the next list.
+
+- **Where.** Under **Rodadas**, "Close the current round and open the next" closes the admin's own round. On each company in the accounts list, "Close round" does it for that company. Both ask first, then act. A company login has neither button.
+- **API.** `POST /company/rounds/close` (the admin's own round) and `POST /company/accounts/{slug}/rounds/close`, both `require_internal` (`403 not_admin` for anyone else, `404 company_not_found`). The answer is `{ "closed_label": "4", "opened_label": "5" }`.
+- **What it does** (`close_round_and_open_next` in `campaign_store.py`, one transaction, the company row locked so two clicks cannot open two rounds): sets `closed_on` to today on the open round and inserts the next one, opened today. The label continues the last one by raising the number at its end (`4` → `5`, `rodada-1` → `rodada-2`, a taken label is skipped, a label with no number becomes `rodada-N`). Answers, links, sections, and uploads stay in the round they belong to. The next list placed goes to the new round, and the upload check, the roster, and the sends all read the open round, so they follow it.
+- **What stops it.** If the open round has forms that were placed but have not been sent (`status = 'pending'` and `sent_at` empty), the answer is `409 unsent_invitations` with the `count`, and nothing changes. Otherwise those links would be left in a closed round that no page sends from. Send them, or retry the failed ones, then close. A company that never had a round is `409 no_open_round`. A company whose rounds are all closed just gets the next one opened (`closed_label` is `null`).
+- **Not done.** A link that was sent but not answered still works after its round closes, and the answer lands in the closed round. Whether a closed round should refuse late answers is open.
+
 ## What the test data is
 
 `backend/app/services/company_demo.py` builds one wave and caches it.

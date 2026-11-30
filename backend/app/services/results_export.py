@@ -160,13 +160,14 @@ def export_results(
     Only this company's rounds are read. A label the company does not have raises UnknownRound.
     """
     lang = lang if lang in LANGS else "pt-BR"
+    # Newest first, with the day a round opened and then the order it was made breaking ties.
     rounds = list_rounds(conn, company_id)
     if round_label is not None:
         rounds = [row for row in rounds if row["label"] == round_label]
         if not rounds:
             raise UnknownRound(round_label)
     # Oldest first, so a long file reads in the order the waves happened.
-    rounds = sorted(rounds, key=lambda row: (row["opened_on"] or "", row["label"]))
+    rounds = list(reversed(rounds))
 
     blocks = []
     for row in rounds:
