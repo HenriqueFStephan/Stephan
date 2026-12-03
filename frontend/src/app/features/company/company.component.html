@@ -594,18 +594,44 @@
       <h2 id="section-pick-title">{{ 'company.sectionPickLabel' | t }}</h2>
       <p class="note">{{ 'company.sectionPickLead' | t }}</p>
       <div class="round-pick">
-        <label>
-          <span>{{ 'company.sectionPickLabel' | t }}</span>
-          <select
+        <div class="multi" (click)="$event.stopPropagation()" (keydown.escape)="closeSectionMenu()">
+          <span class="multi__label" id="section-pick-label">{{ 'company.sectionPickLabel' | t }}</span>
+          <button
+            type="button"
+            class="multi__button"
             name="company-section"
-            [(ngModel)]="selectedSection"
-            (ngModelChange)="onSectionPicked($event)"
-            [disabled]="statsLoading"
+            aria-haspopup="true"
+            aria-labelledby="section-pick-label section-pick-summary"
+            [attr.aria-expanded]="sectionMenuOpen"
+            (click)="toggleSectionMenu()"
           >
-            <option value="">{{ 'company.sectionAll' | t }}</option>
-            <option *ngFor="let row of overview.sections" [value]="row.id">{{ sectionOptionLabel(row) }}</option>
-          </select>
-        </label>
+            <span id="section-pick-summary" class="multi__summary">{{ sectionSummary() }}</span>
+            <span class="multi__caret" aria-hidden="true"></span>
+          </button>
+          <div class="multi__panel" *ngIf="sectionMenuOpen" role="group" aria-labelledby="section-pick-label">
+            <label class="multi__option multi__option--all">
+              <input
+                type="checkbox"
+                name="company-section-all"
+                [checked]="allSectionsTicked()"
+                [disabled]="allSectionsTicked()"
+                (change)="tickEverySection()"
+              />
+              <span>{{ 'company.sectionSelectAll' | t }}</span>
+            </label>
+            <label class="multi__option" *ngFor="let row of overview.sections">
+              <input
+                type="checkbox"
+                name="company-section-option"
+                [value]="row.id"
+                [checked]="isSectionTicked(row.id)"
+                [disabled]="isSectionTicked(row.id) && tickedSections().length === 1"
+                (change)="toggleSection(row.id)"
+              />
+              <span>{{ sectionOptionLabel(row) }}</span>
+            </label>
+          </div>
+        </div>
       </div>
     </section>
 

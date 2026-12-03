@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date, datetime
 
 from app.services.campaign_store import ITEM_COLUMNS
@@ -25,14 +26,17 @@ def overview_for_round(
     company_id,
     slug: str,
     label: str,
-    section: str | None = None,
+    section: str | Sequence[str] | None = None,
 ) -> dict | None:
     """Return the round's aggregate, or None when this company has no round with that label.
 
     section narrows every figure to the forms that came through that section's links.
+    It is one name, or several: the figures then pool the forms of all of them, as if
+    they were one group. None is the whole company, sectioned or not.
     The section list is always the whole round, so the page can switch between them.
     A name the round does not have raises UnknownSection.
     """
+    chosen = _chosen_sections(section)
     wave = conn.execute(
         """
         SELECT id
@@ -45,10 +49,12 @@ def overview_for_round(
     if wave is None:
         return None
     sections = _sections_of_round(conn, company_id, wave["id"])
-    if section is not None and section not in {item["id"] for item in sections}:
-        raise UnknownSection(section)
-    scope = "" if section is None else "AND section = %s"
-    params: tuple = (company_id, wave["id"]) if section is None else (company_id, wave["id"], section)
+    known = {item["id"] for item in sections}
+    for name in chosen or []:
+        if name not in known:
+            raise UnknownSection(name)
+    scope = "" if chosen is None else "AND section = ANY(%s)"
+    params: tuple = (company_id, wave["id"]) if chosen is None else (company_id, wave["id"], chosen)
     rows = conn.execute(
         f"""
         SELECT submitted_on, economic_sector, {", ".join(ITEM_COLUMNS)}
@@ -75,7 +81,9 @@ def overview_for_round(
         company_id=slug,
         min_sector_size=MIN_SECTOR_SIZE,
     )
-    overview["section"] = section
+    # `section` is the one name in use, None for the whole company or for several at once.
+    overview["section"] = chosen[0] if chosen is not None and len(chosen) == 1 else None
+    overview["selected_sections"] = chosen or []
     overview["sections"] = sections
     overview["declined"] = int(
         conn.execute(
@@ -90,6 +98,15 @@ def overview_for_round(
         ).fetchone()["n"]
     )
     return overview
+
+
+def _chosen_sections(section: str | Sequence[str] | None) -> list[str] | None:
+    """One name or several, as a list without repeats. None (or an empty list) is no filter."""
+    if section is None:
+        return None
+    names = [section] if isinstance(section, str) else list(section)
+    unique = list(dict.fromkeys(names))
+    return unique or None
 
 
 def _sections_of_round(conn, company_id, round_id) -> list[dict]:

@@ -701,26 +701,72 @@ describe('CompanyComponent', () => {
 
         const root = openStats();
         expect(root.querySelector('#section-pick-title')).not.toBeNull();
-        const options = Array.from(root.querySelectorAll('select[name="company-section"] option')).map((option) =>
-          option.textContent?.trim(),
-        );
-        expect(options).toEqual(['Toda a empresa', 'ADM (5/8)', 'ASSIS (0/6)']);
+        // Closed, the picker says every section is in. Open, each one is a tick, all of them ticked.
+        const button = root.querySelector('button[name="company-section"]') as HTMLButtonElement;
+        expect(button.textContent).toContain('Todas as seções (2)');
+        expect(root.querySelector('.multi__panel')).toBeNull();
+        button.click();
+        fixture.detectChanges();
+        const options = Array.from(root.querySelectorAll('.multi__option')).map((option) => option.textContent?.trim());
+        expect(options).toEqual(['Selecionar todas', 'ADM (5/8)', 'ASSIS (0/6)']);
+        const boxes = Array.from(root.querySelectorAll('.multi__panel input[type="checkbox"]')) as HTMLInputElement[];
+        expect(boxes.every((box) => box.checked)).toBeTrue();
       });
 
-      it('asks the API for that section and goes back to the whole company', () => {
+      it('asks the API for the ticked sections and goes back to the whole company when all are ticked', () => {
         openStats();
         const component = fixture.componentInstance;
         api.getCompanyOverview.calls.reset();
         api.getCompanyOverview.and.returnValue(of({ ...withSections, section: 'ADM', respondent_count: 5 }));
-        component.onSectionPicked('ADM');
-        expect(api.getCompanyOverview).toHaveBeenCalledOnceWith('clearance', 'rodada-1', 'ADM');
-        expect(component.statsSection).toBe('ADM');
+        component.toggleSection('ASSIS'); // everything starts ticked, so this leaves ADM alone
+        expect(api.getCompanyOverview).toHaveBeenCalledOnceWith('clearance', 'rodada-1', ['ADM']);
+        expect(component.statsSections).toEqual(['ADM']);
 
         api.getCompanyOverview.calls.reset();
         api.getCompanyOverview.and.returnValue(of(withSections));
-        component.onSectionPicked('');
+        component.toggleSection('ASSIS'); // ticking it again means every section: the whole company
         expect(api.getCompanyOverview).toHaveBeenCalledOnceWith('clearance', 'rodada-1');
-        expect(component.statsSection).toBe('');
+        expect(component.statsSections).toEqual([]);
+        expect(component.allSectionsTicked()).toBeTrue();
+      });
+
+      it('pools several sections, and "Select all" brings every one back', () => {
+        const three: CompanyOverview = {
+          ...withSections,
+          sections: [...(withSections.sections ?? []), { id: 'LOJA', invited: 3, respondents: 2 }],
+        };
+        api.getCompanyOverview.and.returnValue(of(three));
+        signIn().showRoundStats();
+        fixture.detectChanges();
+        const component = fixture.componentInstance;
+
+        api.getCompanyOverview.calls.reset();
+        api.getCompanyOverview.and.returnValue(of({ ...three, selected_sections: ['ADM', 'LOJA'] }));
+        component.toggleSection('ASSIS');
+        expect(api.getCompanyOverview).toHaveBeenCalledOnceWith('clearance', 'rodada-1', ['ADM', 'LOJA']);
+        expect(component.sectionSummary()).toBe('ADM, LOJA');
+
+        api.getCompanyOverview.calls.reset();
+        api.getCompanyOverview.and.returnValue(of({ ...three, selected_sections: ['LOJA'] }));
+        component.toggleSection('ADM');
+        expect(api.getCompanyOverview).toHaveBeenCalledOnceWith('clearance', 'rodada-1', ['LOJA']);
+
+        api.getCompanyOverview.calls.reset();
+        api.getCompanyOverview.and.returnValue(of(three));
+        component.tickEverySection();
+        expect(api.getCompanyOverview).toHaveBeenCalledOnceWith('clearance', 'rodada-1');
+        expect(component.sectionSummary()).toBe('Todas as seções (3)');
+      });
+
+      it('never unticks the last section, so the reading is never empty', () => {
+        openStats();
+        const component = fixture.componentInstance;
+        api.getCompanyOverview.and.returnValue(of({ ...withSections, section: 'ADM' }));
+        component.toggleSection('ASSIS');
+        api.getCompanyOverview.calls.reset();
+        component.toggleSection('ADM');
+        expect(api.getCompanyOverview).not.toHaveBeenCalled();
+        expect(component.statsSections).toEqual(['ADM']);
       });
 
       it('keeps the picker, and the chosen reading tab, when a section has no answers yet', () => {
@@ -730,7 +776,7 @@ describe('CompanyComponent', () => {
         api.getCompanyOverview.and.returnValue(
           of({ ...withSections, section: 'ASSIS', respondent_count: 0, dimensions: [], bands: [], days: [] }),
         );
-        component.onSectionPicked('ASSIS');
+        component.toggleSection('ADM');
         fixture.detectChanges();
         expect(component.reading).toBe('bands');
         expect(root.querySelector('#section-pick-title')).not.toBeNull();
@@ -741,11 +787,11 @@ describe('CompanyComponent', () => {
         openStats();
         const component = fixture.componentInstance;
         api.getCompanyOverview.and.returnValue(of({ ...withSections, section: 'ADM' }));
-        component.onSectionPicked('ADM');
+        component.toggleSection('ASSIS');
         api.getCompanyOverview.calls.reset();
         api.getCompanyOverview.and.returnValue(of(withSections));
         component.onRoundPicked('rodada-2');
-        expect(component.selectedSection).toBe('');
+        expect(component.selectedSections).toEqual([]);
         expect(api.getCompanyOverview).toHaveBeenCalledOnceWith('clearance', 'rodada-2');
       });
 
@@ -755,10 +801,10 @@ describe('CompanyComponent', () => {
         api.getCompanyOverview.and.returnValue(
           throwError(() => new HttpErrorResponse({ status: 404, error: { detail: { code: 'unknown_section' } } })),
         );
-        component.onSectionPicked('GONE');
+        component.toggleSection('ASSIS');
         fixture.detectChanges();
         expect(component.overview).not.toBeNull();
-        expect(component.selectedSection).toBe('');
+        expect(component.selectedSections).toEqual([]);
         expect(root.textContent).toContain('Essa seção não existe nesta rodada.');
       });
     });
@@ -806,7 +852,7 @@ describe('CompanyComponent', () => {
       expect(saved.calls.mostRecent().args[1]).toBe('resultados-hse-it-todas-as-rodadas.xlsx');
       expect(component.downloading).toBe('');
       fixture.detectChanges();
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Não traz nomes, contatos nem respostas individuais');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Não traz nomes, contatos nem datas');
     });
 
     it('asks in the language of the page and falls back to a plain name', () => {

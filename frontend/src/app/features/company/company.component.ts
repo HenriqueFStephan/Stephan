@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
@@ -130,9 +130,11 @@ export class CompanyComponent implements OnInit {
   roundsError = false;
   selectedRound = '';
   statsRound = '';
-  /** '' is the whole company. Otherwise the section the open reading is cut to. */
-  selectedSection = '';
-  statsSection = '';
+  /** The sections ticked in the picker. [] is all of them, which is the whole company. */
+  selectedSections: string[] = [];
+  /** The sections the reading on screen was cut with. [] is the whole company. */
+  statsSections: string[] = [];
+  sectionMenuOpen = false;
   statsLoading = false;
   statsErrorKey = '';
   /** Which download is running: 'round', 'all', or the slug of the account the admin picked. */
@@ -227,8 +229,8 @@ export class CompanyComponent implements OnInit {
     this.roundsError = false;
     this.selectedRound = '';
     this.statsRound = '';
-    this.selectedSection = '';
-    this.statsSection = '';
+    this.selectedSections = [];
+    this.statsSections = [];
     this.statsLoading = false;
     this.statsErrorKey = '';
     this.downloading = '';
@@ -912,17 +914,87 @@ export class CompanyComponent implements OnInit {
       return;
     }
     this.selectedRound = label;
-    this.selectedSection = '';
+    this.selectedSections = [];
     this.showRoundStats();
   }
 
-  /** Same round, same charts, cut to one section ('' goes back to the whole company). */
-  onSectionPicked(name: string): void {
-    if (!this.overview || name === this.statsSection) {
+  /**
+   * Same round, same charts, pooled over the sections that are ticked. Every section ticked is
+   * the whole company, so that is sent as no filter. [] is how "all of them" is kept.
+   */
+  onSectionsPicked(names: string[]): void {
+    if (!this.overview) {
       return;
     }
-    this.selectedSection = name;
+    const all = (this.overview.sections ?? []).map((row) => row.id);
+    const wanted = all.filter((id) => names.includes(id));
+    const next = wanted.length === 0 || wanted.length === all.length ? [] : wanted;
+    if (!this.statsLoading && next.join('\u0000') === this.statsSections.join('\u0000')) {
+      this.selectedSections = next;
+      return;
+    }
+    this.selectedSections = next;
     this.showRoundStats(true);
+  }
+
+  /** The section ids that count as ticked right now: all of them while nothing narrows the reading. */
+  tickedSections(): string[] {
+    return this.selectedSections.length
+      ? this.selectedSections
+      : (this.overview?.sections ?? []).map((row) => row.id);
+  }
+
+  isSectionTicked(id: string): boolean {
+    return this.selectedSections.length === 0 || this.selectedSections.includes(id);
+  }
+
+  allSectionsTicked(): boolean {
+    return this.selectedSections.length === 0;
+  }
+
+  /** Ticks or unticks one section. The last one ticked stays, so the reading is never empty. */
+  toggleSection(id: string): void {
+    const ticked = this.tickedSections();
+    if (ticked.includes(id)) {
+      if (ticked.length === 1) {
+        return;
+      }
+      this.onSectionsPicked(ticked.filter((name) => name !== id));
+    } else {
+      this.onSectionsPicked([...ticked, id]);
+    }
+  }
+
+  /** "Select all" ticks every section. Unticking is done one by one. */
+  tickEverySection(): void {
+    this.onSectionsPicked((this.overview?.sections ?? []).map((row) => row.id));
+  }
+
+  /** A click anywhere outside the picker shuts it. A click inside stops before it gets here. */
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    this.sectionMenuOpen = false;
+  }
+
+  toggleSectionMenu(): void {
+    this.sectionMenuOpen = !this.sectionMenuOpen;
+  }
+
+  closeSectionMenu(): void {
+    this.sectionMenuOpen = false;
+  }
+
+  /** What the closed picker says: every section, the names ticked, or how many of how many. */
+  sectionSummary(): string {
+    const total = this.overview?.sections?.length ?? 0;
+    const ticked = this.tickedSections();
+    if (this.allSectionsTicked()) {
+      return this.i18n.t('company.sectionsAll', { count: total });
+    }
+    if (ticked.length <= 2) {
+      return ticked.join(', ');
+    }
+    return this.i18n.t('company.sectionsSome', { count: ticked.length, total });
   }
 
   /** The label of the round that is open now, or '' when every round is closed. */
@@ -1005,8 +1077,8 @@ export class CompanyComponent implements OnInit {
     this.statsLoading = false;
     this.overview = null;
     this.statsRound = '';
-    this.selectedSection = '';
-    this.statsSection = '';
+    this.selectedSections = [];
+    this.statsSections = [];
     this.statsErrorKey = '';
     this.alphaOpen = false;
     this.selectedRound = result.opened_label;
@@ -1102,28 +1174,28 @@ export class CompanyComponent implements OnInit {
       this.statsLoading = false;
       this.overview = null;
       this.statsRound = '';
-      this.selectedSection = '';
-      this.statsSection = '';
+      this.selectedSections = [];
+      this.statsSections = [];
       this.statsErrorKey = '';
       this.alphaOpen = false;
       return;
     }
-    this.selectedSection = '';
+    this.selectedSections = [];
     this.showRoundStats();
   }
 
   showRoundStats(keepReading = false): void {
     const passage = this.readPassage();
     const label = this.selectedRound;
-    const section = this.selectedSection;
+    const sections = [...this.selectedSections];
     if (!passage || !label) {
       return;
     }
     const request = (this.statsRequest += 1);
     this.statsLoading = true;
     this.statsErrorKey = '';
-    const reading$ = section
-      ? this.api.getCompanyOverview(passage, label, section)
+    const reading$ = sections.length
+      ? this.api.getCompanyOverview(passage, label, sections)
       : this.api.getCompanyOverview(passage, label);
     reading$.subscribe({
       next: (overview) => {
@@ -1133,7 +1205,7 @@ export class CompanyComponent implements OnInit {
         this.statsLoading = false;
         this.overview = overview;
         this.statsRound = label;
-        this.statsSection = section;
+        this.statsSections = sections;
         this.alphaOpen = false;
         if (!keepReading) {
           this.reading = 'dimensions';
@@ -1152,14 +1224,14 @@ export class CompanyComponent implements OnInit {
         const code = detail && typeof detail === 'object' ? String(detail.code ?? '') : '';
         if (code === 'unknown_section' && this.overview) {
           // The reading already on the page stays. Only the picker goes back to what it shows.
-          this.selectedSection = this.statsSection;
+          this.selectedSections = [...this.statsSections];
           this.statsErrorKey = 'company.sectionMissing';
           return;
         }
         this.overview = null;
         this.statsRound = '';
-        this.selectedSection = '';
-        this.statsSection = '';
+        this.selectedSections = [];
+        this.statsSections = [];
         this.statsErrorKey = err.status === 404 ? 'company.statsMissing' : 'company.unreachable';
       },
     });
@@ -1280,8 +1352,8 @@ export class CompanyComponent implements OnInit {
       this.selectedRound = rounds[0]?.label ?? '';
       this.overview = null;
       this.statsRound = '';
-      this.selectedSection = '';
-      this.statsSection = '';
+      this.selectedSections = [];
+      this.statsSections = [];
       this.alphaOpen = false;
     }
   }

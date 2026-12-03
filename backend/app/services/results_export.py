@@ -5,12 +5,14 @@ Cronbach's alpha, the mean and the HSE bands of each scale, the weeks, and the
 same cut for each section. It is built from `overview_for_round`, so a figure here
 is never a different calculation from the one on the page.
 
-It is aggregate on purpose (docs/COMPANY_PORTAL.md, "Privacy"). No row is a person: there
-is no email, phone, token, invitation, or single answer in it, and no column that could
-lead back to one. A section is a group label, and its minimum size is still an open
-decision, so a small section is exported like it is shown. See the
-`TODO(minimum group size)` in company_overview.py: when the minimum is set there,
-apply it to the section cuts here as well.
+Every sheet is aggregate except one: "Respostas" lists each form as it was answered (the 35
+marks and any Anexo B codes), anonymously. A row there is a form, never a person: there is
+no email, phone, token, invitation, form id, or date, and the rows are ordered by their
+content (section, then marks), not by when they came, so neither position nor time can lead
+back to one. Nothing is read from `invitations`. A section is a group label, and its
+minimum size is still an open decision, so a small section is exported like it is shown. See
+the `TODO(minimum group size)` in company_overview.py: when the minimum is set there,
+apply it to the section cuts and to "Respostas" here as well.
 """
 
 from __future__ import annotations
@@ -23,8 +25,9 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
-from app.services.campaign_store import list_rounds
+from app.services.campaign_store import DEMOGRAPHIC_COLUMNS, ITEM_COLUMNS, list_rounds
 from app.services.company_demo import DIMENSION_ORDER
+from app.services.hse_questions import ANSWER_SCALES, QUESTIONS
 from app.services.company_overview import overview_for_round
 
 LANGS = ("pt-BR", "en")
@@ -80,7 +83,27 @@ TEXT = {
         "sheet_results": "Resultados",
         "sheet_sections": "Seções",
         "sheet_days": "Dias",
+        "sheet_answers": "Respostas",
+        "sheet_questions": "Perguntas",
         "sheet_readme": "Leia-me",
+        "no_section": "Sem seção",
+        "answers_head": ["Rodada", "Seção"],
+        "questions": ["Coluna", "Escala", "Item invertido", "Opções de resposta (1 a 5)", "Pergunta"],
+        "yes": "Sim",
+        "no": "Não",
+        "demographics": {
+            "age_band": "Faixa etária",
+            "gender": "Gênero",
+            "education": "Escolaridade",
+            "economic_sector": "Setor",
+            "org_size": "Porte da organização",
+            "employment_bond": "Vínculo",
+            "tenure_org": "Tempo na organização",
+            "tenure_profession": "Tempo na profissão",
+            "work_shift": "Turno",
+            "leadership": "Liderança",
+            "region": "Região",
+        },
         "rounds": ["Rodada", "Aberta em", "Fechada em", "Convidados", "Responderam (%)", "Ainda não (%)",
                    "Último formulário", "Respondentes", "Preferiram não participar"],
         "results": ["Rodada", "Seção", "Escala", "Itens", "Respondentes", "Alfa de Cronbach", "Leitura do alfa",
@@ -95,7 +118,7 @@ TEXT = {
             "Gerado em: {generated}",
             "",
             "O que este arquivo é",
-            "São números de grupo, os mesmos da página de resultados. Não há nome, e-mail, telefone, link nem resposta individual, e nenhuma coluna leva a uma pessoa.",
+            "As abas de números são de grupo, as mesmas da página de resultados. A aba Respostas traz cada formulário como foi respondido, de forma anônima: não há nome, e-mail, telefone, link, data nem código do formulário, e nenhuma coluna leva a uma pessoa.",
             "Um resultado é uma leitura de grupo. Não é um diagnóstico nem um laudo de risco.",
             "",
             "Como ler",
@@ -105,6 +128,11 @@ TEXT = {
             "Preferiram não participar: pessoas que abriram o link e escolheram não responder. Contam como link usado (entram em 'Responderam (%)'), mas não são respondentes e não entram em nenhuma média.",
             "Seção: grupo que a empresa marcou na lista com [Nome]. 'Toda a empresa' reúne todas as respostas, com ou sem seção.",
             "Seções muito pequenas permitem reconhecer pessoas. Cuide de quem recebe este arquivo.",
+            "",
+            "A aba Respostas",
+            "Cada linha é um formulário respondido, com as marcas de 1 a 5 exatamente como foram dadas (P01 a P35), sem inverter nenhum item. A aba Perguntas diz a escala, o texto e as opções de cada coluna, e quais itens são invertidos na média.",
+            "As linhas ficam em ordem de seção e de marcas, não de chegada, para que a posição não revele quem respondeu. Colunas de perfil (faixa etária, setor etc.) só aparecem se alguém respondeu a elas.",
+            "Quem preferiu não participar não tem linha. Uma seção pequena, junto de dados de perfil, pode permitir reconhecer alguém.",
         ],
     },
     "en": {
@@ -114,7 +142,27 @@ TEXT = {
         "sheet_results": "Results",
         "sheet_sections": "Sections",
         "sheet_days": "Days",
+        "sheet_answers": "Answers",
+        "sheet_questions": "Questions",
         "sheet_readme": "Read me",
+        "no_section": "No section",
+        "answers_head": ["Round", "Section"],
+        "questions": ["Column", "Scale", "Reverse-scored item", "Answer options (1 to 5)", "Question"],
+        "yes": "Yes",
+        "no": "No",
+        "demographics": {
+            "age_band": "Age band",
+            "gender": "Gender",
+            "education": "Education",
+            "economic_sector": "Sector",
+            "org_size": "Organisation size",
+            "employment_bond": "Employment bond",
+            "tenure_org": "Time in the organisation",
+            "tenure_profession": "Time in the profession",
+            "work_shift": "Work shift",
+            "leadership": "Leadership",
+            "region": "Region",
+        },
         "rounds": ["Round", "Opened on", "Closed on", "Invited", "Answered (%)", "Not yet (%)",
                    "Latest form", "Respondents", "Chose not to take part"],
         "results": ["Round", "Section", "Scale", "Items", "Respondents", "Cronbach's alpha", "Alpha reading",
@@ -129,7 +177,7 @@ TEXT = {
             "Generated on: {generated}",
             "",
             "What this file is",
-            "These are group figures, the same as the results page. There is no name, email, phone, link or individual answer, and no column leads to a person.",
+            "The number sheets are group figures, the same as the results page. The Answers sheet has each form as it was answered, anonymously: there is no name, email, phone, link, date or form code, and no column leads to a person.",
             "A result is a group reading. It is not a diagnosis or a risk report.",
             "",
             "How to read it",
@@ -139,6 +187,11 @@ TEXT = {
             "Chose not to take part: people who opened the link and chose not to answer. They count as a used link (inside 'Answered (%)'), but are not respondents and are in no mean.",
             "Section: the group the company marked in the list with [Name]. 'Whole company' is every answer, with or without a section.",
             "A very small section can let people be recognised. Be careful who receives this file.",
+            "",
+            "The Answers sheet",
+            "Each row is one submitted form, with the marks from 1 to 5 exactly as given (P01 to P35), no item reversed. The Questions sheet gives the scale, wording and options of each column, and which items are reversed in the mean.",
+            "Rows are in section and marks order, not arrival order, so position does not reveal who answered. Profile columns (age band, sector, etc.) only appear if someone answered them.",
+            "People who chose not to take part have no row. A small section, together with profile data, can let someone be recognised.",
         ],
     },
 }
@@ -181,13 +234,61 @@ def export_results(
             cut = overview_for_round(conn, company_id, slug, row["label"], section=section["id"])
             if cut is not None:
                 cuts.append((section["id"], cut))
-        blocks.append({"round": row, "overview": whole, "cuts": cuts})
+        blocks.append(
+            {
+                "round": row,
+                "overview": whole,
+                "cuts": cuts,
+                "answers": raw_answers(conn, company_id, row["label"]),
+            }
+        )
 
     moment = now or datetime.now(timezone.utc)
     workbook = build_workbook(company_name, blocks, lang, moment, only=round_label)
     buffer = BytesIO()
     workbook.save(buffer)
     return buffer.getvalue(), _file_name(slug, round_label, lang)
+
+
+def raw_answers(conn, company_id, round_label: str) -> list[dict]:
+    """Every form of one round as it was answered, with nothing that leads to a person.
+
+    Reads hse_responses only (never invitations, drafts or declines), and selects no id,
+    no date, and no token: the section, the Anexo B codes, and the 35 marks. A form has no
+    link to an invitation in the database either, so there is nothing more to leave out.
+    Rows come back ordered by what they say, not by when they arrived, so neither the
+    position nor the time of a row can be matched to a person. Read only: nothing is written.
+    """
+    wanted = ("section", *DEMOGRAPHIC_COLUMNS, *ITEM_COLUMNS)
+    columns = ", ".join(f"h.{name}" for name in wanted)
+    rows = conn.execute(
+        f"""
+        SELECT {columns}
+        FROM hse_responses AS h
+        JOIN company_rounds AS r ON r.id = h.round_id
+        WHERE h.company_id = %s
+          AND r.company_id = %s
+          AND r.label = %s
+        """,
+        (company_id, company_id, round_label),
+    ).fetchall()
+    forms = [
+        {
+            "section": row["section"],
+            "profile": {name: row[name] for name in DEMOGRAPHIC_COLUMNS},
+            "marks": [int(row[name]) for name in ITEM_COLUMNS],
+        }
+        for row in rows
+    ]
+    forms.sort(
+        key=lambda form: (
+            form["section"] is not None,
+            form["section"] or "",
+            form["marks"],
+            [form["profile"][name] or "" for name in DEMOGRAPHIC_COLUMNS],
+        )
+    )
+    return forms
 
 
 def build_workbook(
@@ -248,6 +349,8 @@ def build_workbook(
     if not any_section:
         workbook.remove(sections_sheet)
 
+    _answers_sheets(workbook, blocks, words, lang, any_section)
+
     readme = workbook.create_sheet(words["sheet_readme"])
     names = ", ".join(block["round"]["label"] for block in blocks) or "-"
     for line in words["readme"]:
@@ -260,13 +363,56 @@ def build_workbook(
     readme.column_dimensions["A"].width = 120
     for cell in readme["A"]:
         cell.alignment = Alignment(wrap_text=True, vertical="top")
-    for index in (1, 6, 10):  # the title and the two headings
+    for index in (1, 6, 10, 18):  # the title and the three headings
         readme.cell(row=index, column=1).font = Font(bold=True)
 
     for sheet in workbook.worksheets:
         if sheet is not readme:
             _fit(sheet)
     return workbook
+
+
+def _answers_sheets(workbook: Workbook, blocks: list[dict], words: dict, lang: str, any_section: bool) -> None:
+    """The raw forms, then the legend that says what each column asked."""
+    profile_columns = [
+        name
+        for name in DEMOGRAPHIC_COLUMNS
+        if any(form["profile"][name] is not None for block in blocks for form in block.get("answers") or [])
+    ]
+    sheet = workbook.create_sheet(words["sheet_answers"])
+    _header(
+        sheet,
+        [
+            *words["answers_head"],
+            *(words["demographics"][name] for name in profile_columns),
+            *(f"P{number:02d}" for number in range(1, len(ITEM_COLUMNS) + 1)),
+        ],
+    )
+    for block in blocks:
+        label = block["round"]["label"]
+        for form in block.get("answers") or []:
+            section = form["section"]
+            if section is None and any_section:
+                section = words["no_section"]
+            _append(
+                sheet,
+                [label, section, *(form["profile"][name] for name in profile_columns), *form["marks"]],
+            )
+
+    scales = SCALE_NAMES[lang]
+    legend = workbook.create_sheet(words["sheet_questions"])
+    _header(legend, words["questions"])
+    for number, (scale, reverse, kind, portuguese, english) in enumerate(QUESTIONS, start=1):
+        _append(
+            legend,
+            [
+                f"P{number:02d}",
+                scales[scale],
+                words["yes"] if reverse else words["no"],
+                " | ".join(f"{mark} = {text}" for mark, text in enumerate(ANSWER_SCALES[kind][lang], start=1)),
+                portuguese if lang == "pt-BR" else english,
+            ],
+        )
 
 
 def _scale_rows(sheet, label: str, section: str, overview: dict, scales: dict, readings: dict) -> None:

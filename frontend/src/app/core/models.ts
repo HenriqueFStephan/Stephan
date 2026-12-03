@@ -284,8 +284,10 @@ export interface CompanyOverview {
   sectors: CompanySectorRow[];
   days: CompanyDayRow[];
   bands: CompanyBandRow[];
-  /** The section the figures were cut with. null for the whole company. */
+  /** The section the figures were cut with when exactly one is picked. null otherwise. */
   section?: string | null;
+  /** Every section the figures pool. Empty for the whole company. */
+  selected_sections?: string[];
   /** Every section of the round. Empty when the company gave none. */
   sections?: CompanySectionRow[];
 }

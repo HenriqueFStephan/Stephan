@@ -146,6 +146,36 @@ def test_a_list_with_sections_is_checked_stored_answered_and_read_by_section(pos
         assert {row["id"] for row in cut["sections"]} >= {a, b}
         assert "@" not in only_a.text
 
+        # Several sections at once pool into one group. One section is still one name.
+        pooled = client.get(
+            "/api/v1/company/overview",
+            params={"round": label, "section": [a, b]},
+            headers=headers,
+        )
+        assert pooled.status_code == 200, pooled.text
+        both = pooled.json()
+        assert both["section"] is None
+        assert both["selected_sections"] == [a, b]
+        assert both["respondent_count"] == 2
+        assert both["alpha"][0]["n"] == 2
+        assert cut["selected_sections"] == [a]
+        assert body_whole["selected_sections"] == []
+        # Naming a section twice does not count its forms twice.
+        again = client.get(
+            "/api/v1/company/overview",
+            params={"round": label, "section": [a, a]},
+            headers=headers,
+        ).json()
+        assert again["respondent_count"] == 1
+        # One unknown name among known ones is still unknown.
+        mixed = client.get(
+            "/api/v1/company/overview",
+            params={"round": label, "section": [a, f"Pytest-None-{tag}"]},
+            headers=headers,
+        )
+        assert mixed.status_code == 404
+        assert mixed.json()["detail"]["code"] == "unknown_section"
+
         unknown = client.get(
             "/api/v1/company/overview",
             params={"round": label, "section": f"Pytest-None-{tag}"},

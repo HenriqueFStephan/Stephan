@@ -395,7 +395,10 @@ class CompanyOverview(BaseModel):
     bands: list[CompanyBandRow]
     # `section` is the filter the figures above were cut with, None for the whole company.
     # `sections` lists every section of the round and is empty when the company gave none.
+    # `selected_sections` is every section the figures pool, empty for the whole company.
+    # `section` is the name when exactly one is picked.
     section: str | None = None
+    selected_sections: list[str] = []
     sections: list[CompanySectionRow] = []
     # People who chose not to take part (in the section, when one is picked). Not in respondent_count.
     declined: int = 0

@@ -95,10 +95,12 @@ export class ApiService {
     return this.http.post<AccountAck>(`${this.base}/company/password/reset`, { token, password });
   }
 
-  getCompanyOverview(passage: string, round: string, section?: string): Observable<CompanyOverview> {
+  /** No section is the whole company. Several names pool those sections into one group. */
+  getCompanyOverview(passage: string, round: string, section?: string | string[]): Observable<CompanyOverview> {
+    const sections = section === undefined ? [] : Array.isArray(section) ? section : [section];
     return this.http.get<CompanyOverview>(`${this.base}/company/overview`, {
       headers: new HttpHeaders({ 'X-Company-Token': passage }),
-      params: section ? { round, section } : { round },
+      params: sections.length ? { round, section: sections } : { round },
     });
   }
 

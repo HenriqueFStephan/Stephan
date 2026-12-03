@@ -10,6 +10,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
+from pydantic import StringConstraints
 
 from app.db.session import DatabaseUnavailable, connect, ensure_schema
 from app.models.schemas import (
@@ -206,13 +207,17 @@ def reset_company_password(body: PasswordReset) -> AccountAck:
 @router.get("/overview", response_model=CompanyOverview)
 def company_overview(
     round_label: Annotated[str, Query(alias="round", min_length=1, max_length=120)],
-    section: Annotated[str | None, Query(min_length=1, max_length=60)] = None,
+    section: Annotated[
+        list[Annotated[str, StringConstraints(min_length=1, max_length=60)]] | None,
+        Query(max_length=200),
+    ] = None,
     session: CompanySession = Depends(require_company_token),
 ) -> CompanyOverview:
     """Aggregate for one round of the signed-in company. Another company's round is absent.
 
-    With `section`, the same figures for that section only. A name the round does not
-    have is 404 `unknown_section`.
+    With `section`, the same figures for that section only. Repeat it
+    (`section=A&section=B`) to pool several sections into one group. A name the round
+    does not have is 404 `unknown_section`.
     """
     try:
         with connect() as conn:

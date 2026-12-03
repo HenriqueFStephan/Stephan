@@ -78,6 +78,15 @@ def test_a_round_downloads_the_same_figures_the_page_shows(postgres):
         assert sum(row[8:12]) == shown["respondent_count"]
     assert sum(day[3] for day in _rows(book["Dias"]) if day[1] == "Toda a empresa") == shown["respondent_count"]
 
+    # Every form of the round is on the Respostas sheet, once, as the raw 1 to 5 marks.
+    answers = _rows(book["Respostas"])
+    assert len(answers) == shown["respondent_count"]
+    assert all(row[0] == label for row in answers)
+    assert all(isinstance(mark, int) and 1 <= mark <= 5 for row in answers for mark in row[-35:])
+    # Ordered by what they say (section, then marks), never by when they arrived.
+    keys = [(row[1] or "", row[-35:]) for row in answers]
+    assert keys == sorted(keys)
+
 
 def test_without_a_round_every_round_is_in_one_file(postgres):
     client = TestClient(app)
@@ -205,6 +214,24 @@ def test_each_section_has_its_own_rows_and_a_hostile_name_is_only_text(postgres,
         assert {row[1] for row in results} >= {"Toda a empresa", plain, hostile}
         assert [row for row in results if row[1] == plain and row[2] == "Conjunto das 35 perguntas"][0][4] == 1
 
+        # The raw forms are on their own sheet: section and the 35 marks, nothing that names a person.
+        assert book.sheetnames[-3:] == ["Respostas", "Perguntas", "Leia-me"]
+        raw = book["Respostas"]
+        assert [cell.value for cell in raw[1]][:2] == ["Rodada", "Seção"]
+        assert [cell.value for cell in raw[1]][-35:] == [f"P{n:02d}" for n in range(1, 36)]
+        mine = [row for row in _rows(raw) if row[1] in (plain, hostile)]
+        assert len(mine) == 2
+        assert all(row[0] == label and row[-35:] == [4] * 35 for row in mine)
+        assert {len(row) for row in _rows(raw)} == {len(raw[1])}
+        assert all(cell.data_type == "s" for row in raw.iter_rows(min_row=2) for cell in row if cell.value == hostile)
+        legend = _rows(book["Perguntas"])
+        assert [row[0] for row in legend] == [f"P{n:02d}" for n in range(1, 36)]
+        english = _book(
+            client.get("/api/v1/company/results/export", params={"round": label, "lang": "en"}, headers=headers)
+        )
+        assert english.sheetnames[-3:] == ["Answers", "Questions", "Read me"]
+        assert english["Answers"]["B1"].value == "Section"
+
         # The hostile name is stored as text on every sheet, never as a formula.
         for sheet in ("Seções", "Resultados", "Dias"):
             cells = [cell for row in book[sheet].iter_rows(min_row=2) for cell in row if cell.value == hostile]
@@ -230,6 +257,14 @@ def test_each_section_has_its_own_rows_and_a_hostile_name_is_only_text(postgres,
                 conn.execute("DELETE FROM form_charges WHERE upload_id = ANY(%s)", (list(new_uploads),))
                 conn.execute("DELETE FROM invitation_uploads WHERE id = ANY(%s)", (list(new_uploads),))
             conn.commit()
+
+
+def test_the_legend_questions_match_the_scoring_items():
+    from app.services.company_demo import ITEMS
+    from app.services.hse_questions import QUESTIONS
+
+    assert [(scale, reverse) for scale, reverse, *_ in QUESTIONS] == list(ITEMS)
+    assert all(portuguese.strip() and english.strip() for *_, portuguese, english in QUESTIONS)
 
 
 def test_the_file_name_is_safe_for_any_label():
