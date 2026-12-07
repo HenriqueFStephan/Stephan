@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { Component, HostListener, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
@@ -14,12 +15,15 @@ import {
   CompanyRoundRow,
   CompanySectorRow,
   FileIssue,
+  InvitationRoster,
   InvitationUploadResult,
   ListQuote,
   RoundClosed,
-  ScheduledSend,
   SendFormsRequest,
   SendFormsResult,
+  SendStep,
+  StepRequest,
+  StepState,
 } from '../../core/models';
 import {
   BAND_COPY,
@@ -58,6 +62,23 @@ interface BandPart {
   share: number;
 }
 
+/** What a row of step 2 is doing: not planned, planned for later, on its way, or done. */
+export type RowState = 'idle' | 'scheduled' | 'sending' | 'done';
+
+/** The payment methods the payment window lists. Visual only: nothing is charged yet. */
+const PAY_METHODS = ['pix', 'pix_automatic', 'boleto', 'credit', 'credit_installments', 'debit'] as const;
+
+/** A moment as the value a datetime-local field takes, in the browser's own zone. */
+function localValue(when: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return (
+    `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}` +
+    `T${pad(when.getHours())}:${pad(when.getMinutes())}`
+  );
+}
+
+const DAY_MS = 24 * 3600 * 1000;
+
 @Component({
   selector: 'app-company',
   standalone: true,
@@ -65,8 +86,21 @@ interface BandPart {
   templateUrl: './company.component.html',
   styleUrls: ['./company.component.scss'],
 })
-export class CompanyComponent implements OnInit {
+export class CompanyComponent implements OnInit, OnDestroy {
   readonly bandKeys: Band[] = ['urgent', 'improve', 'good', 'maintain'];
+  /** The three rows of step 2, in the order they go out. */
+  readonly stepRows = [
+    { id: 'video', titleKey: 'company.stepVideoTitle' },
+    { id: 'form', titleKey: 'company.stepFormTitle' },
+    { id: 'reminder', titleKey: 'company.stepReminderTitle' },
+  ] as const;
+  readonly payMethods = PAY_METHODS;
+  /** Samples for the formats window. They are data, so they are the same in both languages. */
+  readonly exampleList = 'email\nana@empresa.com.br\n(19) 99999-0000\nbruno@empresa.com.br';
+  readonly exampleDept =
+    '[Vendas]\nana@empresa.com.br\n(19) 99999-0000\n[Atendimento]\nbruno@empresa.com.br\ncarla@empresa.com.br';
+  readonly exampleJson =
+    '{\n  "invitations": [\n    { "email": "ana@empresa.com.br" },\n    { "contato": "(19) 99999-0000" }\n  ]\n}';
   readonly readings = [
     { id: 'dimensions', titleKey: 'company.dimensionsTitle', leadKey: 'company.dimensionsLead' },
     { id: 'bands', titleKey: 'company.bandsTitle', leadKey: 'company.bandsLead' },
@@ -86,25 +120,36 @@ export class CompanyComponent implements OnInit {
   inviteFile: File | null = null;
   inviteSubmitting = false;
   quoting = false;
-  releaseSkip = false;
   inviteErrorKey = '';
   inviteUnknownColumns = '';
   inviteResult: InvitationUploadResult | null = null;
   preview: ListQuote | null = null;
-  payMethod = '';
-  payErrorKey = '';
   unsent: string[] = [];
   retrying = false;
-  held = 0;
-  scheduled: ScheduledSend[] = [];
-  sendOpen = false;
-  sendMode: 'now' | 'schedule' = 'now';
-  sendTogether = true;
-  videoAt = '';
-  formAt = '';
-  sending = false;
-  sendErrorKey = '';
-  sendResult: SendFormsResult | null = null;
+  /** The card has two steps. 1 is the file, 2 is the video, the form and the reminder. */
+  inviteStep: 1 | 2 = 1;
+  /** Once the company has moved between the steps itself, a fresh roster no longer moves it. */
+  private stepChosen = false;
+  /** The open round as the server last reported it: payment and where each step stands. */
+  roster: InvitationRoster | null = null;
+  helpOpen = false;
+  payOpen = false;
+  /** The row of step 2 whose details are open. */
+  expandedRow: SendStep | '' = '';
+  /** The row whose time picker is open, and the time typed in it. */
+  stepOpen: SendStep | '' = '';
+  stepAt = '';
+  /** The step being saved right now, so one click is one request. */
+  stepBusy: SendStep | '' = '';
+  stepErrorKey = '';
+  stepErrorStep: SendStep | '' = '';
+  videoUrl: SafeUrl | null = null;
+  videoLoading = false;
+  videoFailed = false;
+  private videoObjectUrl = '';
+  private overlayOpener: HTMLElement | null = null;
+  private rosterTimer: ReturnType<typeof setTimeout> | null = null;
+  private destroyed = false;
   accounts: CompanyAccount[] | null = null;
   accountsError = false;
   behalfSlug = '';
@@ -153,6 +198,7 @@ export class CompanyComponent implements OnInit {
   constructor(
     private api: ApiService,
     private i18n: I18nService,
+    private sanitizer: DomSanitizer,
   ) {}
 
   ngOnInit(): void {
@@ -162,6 +208,15 @@ export class CompanyComponent implements OnInit {
       this.companySlug = sessionStorage.getItem(COMPANY_SLUG_KEY) || '';
       this.load(stored);
     }
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    if (this.rosterTimer !== null) {
+      clearTimeout(this.rosterTimer);
+    }
+    this.releaseVideo();
+    this.unlockPage();
   }
 
   toggleLang(): void {
@@ -212,14 +267,10 @@ export class CompanyComponent implements OnInit {
     this.inviteFile = null;
     this.inviteResult = null;
     this.preview = null;
-    this.payMethod = '';
     this.quoting = false;
     this.unsent = [];
     this.retrying = false;
-    this.held = 0;
-    this.scheduled = [];
-    this.closeSend();
-    this.sendResult = null;
+    this.resetSteps();
     this.accounts = null;
     this.accountsError = false;
     this.closeBehalf();
@@ -440,7 +491,7 @@ export class CompanyComponent implements OnInit {
         }
         const detail = err.error && err.error.detail;
         const code = detail && typeof detail === 'object' ? String(detail.code ?? '') : '';
-        this.behalfSendErrorKey = code === 'company_not_found' ? 'company.accountsMissing' : this.sendErrorFor(code);
+        this.behalfSendErrorKey = code === 'company_not_found' ? 'company.accountsMissing' : this.stepErrorFor(code);
         if (code === 'no_open_round') {
           this.behalfSendErrorKey = 'company.accountsNoRound';
         }
@@ -456,8 +507,6 @@ export class CompanyComponent implements OnInit {
     this.inviteFile = input.files && input.files.length ? input.files[0] : null;
     this.inviteResult = null;
     this.preview = null;
-    this.payMethod = '';
-    this.payErrorKey = '';
     this.inviteErrorKey = '';
     this.inviteUnknownColumns = '';
     if (this.inviteFile) {
@@ -493,34 +542,29 @@ export class CompanyComponent implements OnInit {
     });
   }
 
-  releaseInvites(input: HTMLInputElement, skip: boolean): void {
+  /**
+   * Step 1's "Salvar lista". It only stores the people: nothing is sent and nothing is paid here.
+   * The internal account's own lists are released without a charge, which is what makes its
+   * payment green. Every other company's list waits for payment in step 2.
+   */
+  saveInvites(input: HTMLInputElement): void {
     const passage = this.readPassage();
     const file = this.inviteFile;
-    const forms = this.preview ? this.preview.forms : 0;
-    if (!passage || !file || this.inviteSubmitting) {
-      return;
-    }
-    if (skip && !this.canSkip()) {
-      return;
-    }
-    if (!skip && forms > 0 && !this.payMethod) {
+    if (!passage || !file || this.inviteSubmitting || !this.preview || this.preview.forms < 1) {
       return;
     }
     this.inviteSubmitting = true;
-    this.releaseSkip = skip;
     this.inviteErrorKey = '';
     this.inviteUnknownColumns = '';
-    this.payErrorKey = '';
-    this.api.uploadCompanyInvitations(passage, file, skip ? '' : this.payMethod, skip).subscribe({
+    this.api.uploadCompanyInvitations(passage, file, '', this.canSkip()).subscribe({
       next: (result) => {
         this.inviteSubmitting = false;
         this.inviteResult = result;
         this.preview = null;
-        this.payMethod = '';
         this.inviteFile = null;
         input.value = '';
         this.refreshRounds(passage);
-        this.refreshUnsent(passage);
+        this.refreshUnsent(passage, true);
       },
       error: (err: HttpErrorResponse) => {
         this.inviteSubmitting = false;
@@ -540,8 +584,6 @@ export class CompanyComponent implements OnInit {
       this.inviteErrorKey = code === 'bad_section' ? 'company.inviteBadSection' : 'company.inviteUnknown';
       const columns = Array.isArray(detail.columns) ? detail.columns : [];
       this.inviteUnknownColumns = columns.join(', ');
-    } else if (code === 'payment_required') {
-      this.payErrorKey = 'company.payNeedMethod';
     } else if (code === 'mail_not_configured') {
       this.inviteErrorKey = 'company.inviteMail';
     } else if (code === 'whatsapp_not_configured') {
@@ -559,107 +601,397 @@ export class CompanyComponent implements OnInit {
     }
   }
 
-  openSend(): void {
-    this.sendOpen = true;
-    this.sendErrorKey = '';
-    this.sendResult = null;
+  // ---------------------------------------------------------------- step 1 / step 2
+
+  /** The people in the open round and how many of them are still waiting on a send. */
+  get peopleCount(): number {
+    return this.roster?.steps?.total ?? 0;
   }
 
-  closeSend(): void {
-    this.sendOpen = false;
-    this.sendMode = 'now';
-    this.sendTogether = true;
-    this.videoAt = '';
-    this.formAt = '';
-    this.sending = false;
-    this.sendErrorKey = '';
+  get hasList(): boolean {
+    return this.peopleCount > 0;
   }
 
-  /** The earliest value a time field accepts: now, in the browser's own zone. */
-  minLocal(): string {
-    const now = new Date();
-    const pad = (value: number) => String(value).padStart(2, '0');
-    return (
-      `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}` +
-      `T${pad(now.getHours())}:${pad(now.getMinutes())}`
-    );
+  /** The payment is green: the internal account, or a charge marked as paid. */
+  get payReady(): boolean {
+    return this.roster?.payment?.status === 'ready';
   }
 
-  /** Why the chosen times cannot be sent, or an empty string when they can. */
-  sendProblem(): string {
-    if (this.sendMode === 'now') {
-      return '';
+  /** The open list's price, shown in the payment window. */
+  get payQuote(): { forms: number; unit_cents: number; total_cents: number } | null {
+    const payment = this.roster?.payment;
+    if (!payment || !payment.forms) {
+      return null;
     }
-    const video = this.parseLocal(this.videoAt);
-    if (video === null) {
-      return 'company.sendNeedVideo';
+    return { forms: payment.forms, unit_cents: payment.unit_cents, total_cents: payment.total_cents };
+  }
+
+  goToStep(step: 1 | 2): void {
+    this.stepChosen = true;
+    this.inviteStep = step;
+  }
+
+  /** What each row of step 2 shows, drawn from the server's counts. */
+  stateOf(step: SendStep): StepState | null {
+    return this.roster?.steps?.[step] ?? null;
+  }
+
+  rowState(step: SendStep): RowState {
+    const state = this.stateOf(step);
+    if (!state) {
+      return 'idle';
     }
-    // A minute of slack: the field has no seconds, so "now" is already a little in the past.
-    if (video < Date.now() - 60_000) {
-      return 'company.sendPast';
+    if (state.waiting > 0) {
+      const due = state.next_at ? new Date(state.next_at).getTime() : 0;
+      return due > Date.now() ? 'scheduled' : 'sending';
     }
-    if (video > Date.now() + 365 * 24 * 3600 * 1000) {
-      return 'company.sendTooFar';
+    if (state.sent > 0 && state.unplanned === 0) {
+      return 'done';
     }
-    if (this.sendTogether) {
-      return '';
+    return 'idle';
+  }
+
+  /** The line under a row's title: not sent, scheduled for a time, sending, or sent. */
+  rowLine(step: SendStep): string {
+    const state = this.stateOf(step);
+    const kind = this.rowState(step);
+    if (!state || kind === 'idle') {
+      return state && state.sent > 0
+        ? this.i18n.t('company.stepStatePartial', { sent: state.sent, rest: state.unplanned })
+        : this.i18n.t('company.stepStateIdle');
     }
-    const form = this.parseLocal(this.formAt);
-    if (form === null) {
-      return 'company.sendNeedForm';
+    if (kind === 'scheduled') {
+      return this.i18n.t('company.stepStateScheduled', { when: this.stamp(state.next_at) });
     }
-    if (form < video) {
-      return 'company.sendFormBefore';
+    if (kind === 'sending') {
+      return this.i18n.t('company.stepStateSending');
     }
-    if (form > Date.now() + 365 * 24 * 3600 * 1000) {
-      return 'company.sendTooFar';
+    return this.i18n.t('company.stepStateDone', { count: state.sent });
+  }
+
+  /**
+   * Why a row cannot be sent yet, as a translation key, or an empty string when it can.
+   * The server enforces the same rules; this only spares the click.
+   */
+  rowBlock(step: SendStep): string {
+    if (!this.payReady) {
+      return 'company.stepNeedPayment';
+    }
+    const state = this.stateOf(step);
+    // Planning the form needs the video planned; the reminder needs the form planned.
+    if (state && state.unplanned > 0 && state.ready === 0) {
+      if (step === 'form') {
+        return 'company.stepNeedVideo';
+      }
+      if (step === 'reminder') {
+        return 'company.stepNeedForm';
+      }
     }
     return '';
   }
 
-  confirmSend(): void {
+  /** Whether the row is still waiting on an earlier step, not on payment. */
+  orderBlock(step: SendStep): boolean {
+    const key = this.rowBlock(step);
+    return key === 'company.stepNeedVideo' || key === 'company.stepNeedForm';
+  }
+
+  /** A row offers "send now" and "schedule" only while it has someone left to send to. */
+  rowCanAct(step: SendStep): boolean {
+    const state = this.stateOf(step);
+    return !!state && state.unplanned > 0 && !this.rowBlock(step) && !this.stepBusy;
+  }
+
+  rowCanCancel(step: SendStep): boolean {
+    return this.rowState(step) === 'scheduled' && this.payReady && !this.stepBusy;
+  }
+
+  /** The earliest moment the server will take for a row, as a picker value. */
+  stepMin(step: SendStep): string {
+    const earliest = this.stateOf(step)?.earliest;
+    const floor = earliest ? new Date(earliest).getTime() : 0;
+    return localValue(new Date(Math.max(Date.now(), floor)));
+  }
+
+  /** The hint a row shows while it waits on its own earlier step's time. */
+  rowHint(step: SendStep): string {
+    const earliest = this.stateOf(step)?.earliest;
+    if (!earliest || this.orderBlock(step)) {
+      return '';
+    }
+    if (step === 'form') {
+      return this.i18n.t('company.stepFormAfterVideo', { when: this.stamp(earliest) });
+    }
+    if (step === 'reminder') {
+      return this.i18n.t('company.stepReminderAfter', { when: this.stamp(earliest) });
+    }
+    return '';
+  }
+
+  toggleRow(step: SendStep): void {
+    this.expandedRow = this.expandedRow === step ? '' : step;
+    if (this.expandedRow === 'video') {
+      this.loadVideo();
+    }
+  }
+
+  /** "Programar envio" opens the time picker under the row. */
+  openSchedule(step: SendStep): void {
+    if (!this.rowCanAct(step)) {
+      return;
+    }
+    this.stepOpen = step;
+    this.stepAt = this.stepMin(step);
+    this.stepErrorKey = '';
+    this.stepErrorStep = '';
+    this.expandedRow = step;
+    if (step === 'video') {
+      this.loadVideo();
+    }
+  }
+
+  closeSchedule(): void {
+    this.stepOpen = '';
+    this.stepAt = '';
+  }
+
+  sendStepNow(step: SendStep): void {
+    if (!this.rowCanAct(step)) {
+      return;
+    }
+    this.runStep(step, { step, mode: 'now' });
+  }
+
+  confirmSchedule(step: SendStep): void {
+    if (!this.rowCanAct(step)) {
+      return;
+    }
+    const when = this.parseLocal(this.stepAt);
+    if (when === null) {
+      this.failStep(step, 'company.stepNeedTime');
+      return;
+    }
+    // A minute of slack: the field has no seconds, so "now" is already a little in the past.
+    if (when < Date.now() - 60_000) {
+      this.failStep(step, 'company.sendPast');
+      return;
+    }
+    if (when > Date.now() + 365 * DAY_MS) {
+      this.failStep(step, 'company.sendTooFar');
+      return;
+    }
+    const earliest = this.stateOf(step)?.earliest;
+    if (earliest && when < new Date(earliest).getTime() - 60_000) {
+      this.failStep(step, step === 'form' ? 'company.sendFormBefore' : 'company.stepTooSoon');
+      return;
+    }
+    this.runStep(step, { step, mode: 'schedule', at: new Date(this.stepAt).toISOString() });
+  }
+
+  private failStep(step: SendStep, key: string): void {
+    this.stepErrorStep = step;
+    this.stepErrorKey = key;
+  }
+
+  private runStep(step: SendStep, request: StepRequest): void {
     const passage = this.readPassage();
-    const problem = this.sendProblem();
-    if (!passage || this.sending) {
+    if (!passage || this.stepBusy) {
       return;
     }
-    if (problem) {
-      this.sendErrorKey = problem;
-      return;
-    }
-    this.sending = true;
-    this.sendErrorKey = '';
-    const request =
-      this.sendMode === 'now'
-        ? { mode: 'now' as const }
-        : {
-            mode: 'schedule' as const,
-            video_at: new Date(this.videoAt).toISOString(),
-            form_at: new Date(this.sendTogether ? this.videoAt : this.formAt).toISOString(),
-          };
-    this.api.sendCompanyInvitations(passage, request).subscribe({
-      next: (result) => {
-        this.sending = false;
-        this.sendResult = result;
-        this.sendOpen = false;
-        this.videoAt = '';
-        this.formAt = '';
+    this.stepBusy = step;
+    this.stepErrorKey = '';
+    this.stepErrorStep = '';
+    this.api.planCompanyStep(passage, request).subscribe({
+      next: () => {
+        this.stepBusy = '';
+        this.closeSchedule();
         this.refreshUnsent(passage);
       },
-      error: (err: HttpErrorResponse) => {
-        this.sending = false;
-        if (err.status === 401) {
-          this.logout();
+      error: (err: HttpErrorResponse) => this.onStepError(step, err, passage),
+    });
+  }
+
+  cancelStep(step: SendStep): void {
+    const passage = this.readPassage();
+    if (!passage || this.stepBusy || !this.rowCanCancel(step)) {
+      return;
+    }
+    this.stepBusy = step;
+    this.stepErrorKey = '';
+    this.stepErrorStep = '';
+    this.api.cancelCompanyStep(passage, step).subscribe({
+      next: () => {
+        this.stepBusy = '';
+        this.refreshUnsent(passage);
+      },
+      error: (err: HttpErrorResponse) => this.onStepError(step, err, passage),
+    });
+  }
+
+  private onStepError(step: SendStep, err: HttpErrorResponse, passage: string): void {
+    this.stepBusy = '';
+    if (err.status === 401) {
+      this.logout();
+      return;
+    }
+    const detail = err.error && err.error.detail;
+    const code = detail && typeof detail === 'object' ? String(detail.code ?? '') : '';
+    this.stepErrorStep = step;
+    this.stepErrorKey = this.stepErrorFor(code);
+    if (code === 'nothing_to_send' || code === 'payment_pending' || code === 'later_step_planned') {
+      this.refreshUnsent(passage);
+    }
+  }
+
+  private stepErrorFor(code: string): string {
+    switch (code) {
+      case 'payment_pending':
+        return 'company.stepPaymentPending';
+      case 'video_first':
+        return 'company.stepNeedVideo';
+      case 'form_first':
+        return 'company.stepNeedForm';
+      case 'form_before_video':
+        return 'company.sendFormBefore';
+      case 'too_soon':
+        return 'company.stepTooSoon';
+      case 'too_far':
+        return 'company.sendTooFar';
+      case 'later_step_planned':
+        return 'company.stepLaterPlanned';
+      case 'nothing_to_send':
+        return 'company.sendNothing';
+      case 'video_not_configured':
+        return 'company.sendNoVideo';
+      case 'mail_not_configured':
+        return 'company.inviteMail';
+      case 'whatsapp_not_configured':
+        return 'company.inviteWhatsapp';
+      case 'channels_not_configured':
+        return 'company.inviteChannels';
+      case 'database_unavailable':
+        return 'company.inviteUnreachable';
+      default:
+        return 'company.sendFailed';
+    }
+  }
+
+  // ---------------------------------------------------------------- overlays
+
+  /** Open a window over the page. Focus moves into it and comes back to the opener on close. */
+  openHelp(event?: Event): void {
+    this.rememberOpener(event);
+    this.helpOpen = true;
+    this.lockPage();
+    this.focusOverlay();
+  }
+
+  openPay(event?: Event): void {
+    this.rememberOpener(event);
+    this.payOpen = true;
+    this.lockPage();
+    this.focusOverlay();
+  }
+
+  closeOverlay(): void {
+    this.helpOpen = false;
+    this.payOpen = false;
+    this.unlockPage();
+    const opener = this.overlayOpener;
+    this.overlayOpener = null;
+    if (opener && typeof opener.focus === 'function') {
+      setTimeout(() => opener.focus());
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.helpOpen || this.payOpen) {
+      this.closeOverlay();
+    }
+  }
+
+  private rememberOpener(event?: Event): void {
+    const target = event?.currentTarget;
+    this.overlayOpener = target instanceof HTMLElement ? target : null;
+  }
+
+  private focusOverlay(): void {
+    setTimeout(() => {
+      const close = document.querySelector<HTMLElement>('.overlay__close');
+      if (close) {
+        close.focus();
+      }
+    });
+  }
+
+  private lockPage(): void {
+    document.body.style.overflow = 'hidden';
+  }
+
+  private unlockPage(): void {
+    document.body.style.overflow = '';
+  }
+
+  // ---------------------------------------------------------------- the tutorial video
+
+  /** The video sits behind the company's session, so it comes through the API as a blob. */
+  private loadVideo(): void {
+    const passage = this.readPassage();
+    if (!passage || this.videoUrl || this.videoLoading) {
+      return;
+    }
+    this.videoLoading = true;
+    this.videoFailed = false;
+    this.api.getTutorialVideo(passage).subscribe({
+      next: (blob) => {
+        this.videoLoading = false;
+        if (this.destroyed) {
           return;
         }
-        const detail = err.error && err.error.detail;
-        const code = detail && typeof detail === 'object' ? String(detail.code ?? '') : '';
-        this.sendErrorKey = this.sendErrorFor(code);
-        if (code === 'nothing_to_send') {
-          this.refreshUnsent(passage);
-        }
+        this.videoObjectUrl = URL.createObjectURL(blob);
+        this.videoUrl = this.sanitizer.bypassSecurityTrustUrl(this.videoObjectUrl);
+      },
+      error: () => {
+        this.videoLoading = false;
+        this.videoFailed = true;
       },
     });
+  }
+
+  private releaseVideo(): void {
+    if (this.videoObjectUrl) {
+      URL.revokeObjectURL(this.videoObjectUrl);
+    }
+    this.videoObjectUrl = '';
+    this.videoUrl = null;
+  }
+
+  private resetSteps(): void {
+    if (this.rosterTimer !== null) {
+      clearTimeout(this.rosterTimer);
+      this.rosterTimer = null;
+    }
+    this.roster = null;
+    this.inviteStep = 1;
+    this.stepChosen = false;
+    this.helpOpen = false;
+    this.payOpen = false;
+    this.unlockPage();
+    this.expandedRow = '';
+    this.stepOpen = '';
+    this.stepAt = '';
+    this.stepBusy = '';
+    this.stepErrorKey = '';
+    this.stepErrorStep = '';
+    this.videoLoading = false;
+    this.videoFailed = false;
+    this.releaseVideo();
+  }
+
+  /** The earliest value a time field accepts: now, in the browser's own zone. */
+  minLocal(): string {
+    return localValue(new Date());
   }
 
   /** A moment as day/month/year hour:minute, in the browser's own time zone. */
@@ -676,36 +1008,6 @@ export class CompanyComponent implements OnInit {
       `${pad(when.getDate())}/${pad(when.getMonth() + 1)}/${when.getFullYear()} ` +
       `${pad(when.getHours())}:${pad(when.getMinutes())}`
     );
-  }
-
-  /** A scheduled send whose form time has passed is already on its way. */
-  sendingNow(item: ScheduledSend): boolean {
-    return new Date(item.form_at).getTime() <= Date.now();
-  }
-
-  private sendErrorFor(code: string): string {
-    switch (code) {
-      case 'form_before_video':
-        return 'company.sendFormBefore';
-      case 'too_far':
-        return 'company.sendTooFar';
-      case 'nothing_to_send':
-        return 'company.sendNothing';
-      case 'video_not_configured':
-        return 'company.sendNoVideo';
-      case 'mail_not_configured':
-        return 'company.inviteMail';
-      case 'whatsapp_not_configured':
-        return 'company.inviteWhatsapp';
-      case 'channels_not_configured':
-        return 'company.inviteChannels';
-      case 'admin_only':
-        return 'company.sendFailed';
-      case 'database_unavailable':
-        return 'company.inviteUnreachable';
-      default:
-        return 'company.sendFailed';
-    }
   }
 
   private parseLocal(value: string): number | null {
@@ -1329,12 +1631,25 @@ export class CompanyComponent implements OnInit {
     }
   }
 
-  private refreshUnsent(passage: string): void {
+  /**
+   * Read the open round again: who is unsent, the payment and where each step stands.
+   * With `advance` (a list was just saved) the card rolls on to step 2. Without it, the card
+   * opens on step 2 when there is already a list, unless the company has picked a step itself.
+   */
+  private refreshUnsent(passage: string, advance = false): void {
     this.api.getCompanyInvitations(passage).subscribe({
       next: (roster) => {
+        if (this.destroyed) {
+          return;
+        }
         this.unsent = roster.unsent || [];
-        this.held = roster.held ?? 0;
-        this.scheduled = roster.scheduled ?? [];
+        this.roster = roster;
+        if (advance && this.hasList) {
+          this.inviteStep = 2;
+        } else if (!this.stepChosen) {
+          this.inviteStep = this.hasList ? 2 : 1;
+        }
+        this.pollRoster(passage);
       },
       error: (err: HttpErrorResponse) => {
         if (err.status === 401) {
@@ -1342,6 +1657,25 @@ export class CompanyComponent implements OnInit {
         }
       },
     });
+  }
+
+  /** While a send is planned, look again now and then so "sending" turns into "sent" by itself. */
+  private pollRoster(passage: string): void {
+    if (this.rosterTimer !== null) {
+      clearTimeout(this.rosterTimer);
+      this.rosterTimer = null;
+    }
+    const steps = this.roster?.steps;
+    const planned = !!steps && (steps.video.waiting > 0 || steps.form.waiting > 0 || steps.reminder.waiting > 0);
+    if (!planned || this.destroyed) {
+      return;
+    }
+    this.rosterTimer = setTimeout(() => {
+      this.rosterTimer = null;
+      if (this.readPassage() === passage) {
+        this.refreshUnsent(passage);
+      }
+    }, 30_000);
   }
 
   private applyRounds(rounds: CompanyRoundRow[]): void {

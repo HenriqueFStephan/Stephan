@@ -439,6 +439,13 @@ CREATE INDEX IF NOT EXISTS invitations_due
     ON invitations (form_due_at)
     WHERE sent_at IS NULL;
 
+-- The optional reminder, a third step after the video and the form. reminder_due_at is when it
+-- goes out and reminder_sent_at is when it left. Both start empty and stay empty on every row
+-- that already exists, so nothing stored before this change is touched or read differently.
+-- A row with a video time and no form time is allowed now: the video step can be planned alone.
+ALTER TABLE invitations ADD COLUMN IF NOT EXISTS reminder_due_at timestamptz;
+ALTER TABLE invitations ADD COLUMN IF NOT EXISTS reminder_sent_at timestamptz;
+
 -- Existing databases already have hse_responses. New installs get these columns
 -- from CREATE TABLE, so each ADD is skipped once the column is there.
 ALTER TABLE hse_responses ADD COLUMN IF NOT EXISTS age_band text CONSTRAINT hse_responses_age_band CHECK (age_band IS NULL OR age_band IN ('18_24', '25_34', '35_44', '45_54', '55_64', '65_plus'));

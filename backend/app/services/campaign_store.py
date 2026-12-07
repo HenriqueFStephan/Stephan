@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 
 from psycopg.types.json import Json
 
-from app.services.form_pricing import quote_forms, require_method
+from app.services.form_pricing import UNIT_CENTS, quote_forms, require_method
 from app.services.invitation_file import FileIssue, ParsedInvitations, present_address
 from app.services.invitation_mail import (
     MailDeliveryError,
@@ -104,6 +104,12 @@ ITEM_COLUMNS = tuple(f"i{number:02d}" for number in range(1, 36))
 VIDEO_LEAD = timedelta(seconds=60)
 # How far ahead the company may schedule a send.
 MAX_SCHEDULE_AHEAD = timedelta(days=365)
+# The reminder goes out at least this long after the form, so people have time to answer first.
+REMINDER_GAP = timedelta(days=2)
+# The three steps of a round, in the order they go out.
+STEPS = ("video", "form", "reminder")
+# A list is paid when its charge is one of these. skipped is the internal account's own release.
+PAID_STATUSES = ("skipped", "paid")
 # A message that came due this recently is still on its way. Older ones are failures.
 _FAILURE_GRACE = timedelta(minutes=5)
 # The automatic pass stops retrying a failure after this long. The retry button has no limit.
@@ -414,7 +420,23 @@ class NothingToSend(Exception):
 
 
 class BadSchedule(Exception):
-    """The times are not allowed. code is form_before_video or too_far."""
+    """The times are not allowed. code is form_before_video, too_far or too_soon.
+
+    earliest is the first moment the step would be accepted, when there is one.
+    """
+
+    def __init__(self, code: str, earliest: datetime | None = None) -> None:
+        super().__init__(code)
+        self.code = code
+        self.earliest = earliest
+
+
+class PaymentNotReady(Exception):
+    """The open round has a list that is not paid yet, so no step can go out."""
+
+
+class StepBlocked(Exception):
+    """A step was asked for out of order. code is video_first, form_first or later_step_planned."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -455,10 +477,13 @@ def release_invitations(
         form_when = moment
     ensure_open_round(conn, company_id)
     _company_id, round_id, _label = _open_round(conn, company_id)
+    # A row whose video was already planned on its own (plan_step) is left alone by the
+    # video-and-form send, so it cannot overwrite that time. The form-only send takes it.
+    held_only = " AND video_due_at IS NULL" if with_video else ""
     channels = {
         row.get("channel") or "email"
         for row in conn.execute(
-            "SELECT channel FROM invitations WHERE round_id = %s AND form_due_at IS NULL",
+            f"SELECT channel FROM invitations WHERE round_id = %s AND form_due_at IS NULL{held_only}",
             (round_id,),
         ).fetchall()
     }
@@ -468,11 +493,11 @@ def release_invitations(
     if missing:
         _raise_unconfigured(missing)
     people = conn.execute(
-        """
+        f"""
         UPDATE invitations
         SET video_due_at = %s, form_due_at = %s
         WHERE round_id = %s
-          AND form_due_at IS NULL
+          AND form_due_at IS NULL{held_only}
         """,
         (video_when, form_when, round_id),
     ).rowcount
@@ -485,16 +510,211 @@ def release_invitations(
     }
 
 
+def payment_state(conn, round_id) -> dict[str, Any]:
+    """Whether this round's lists are paid.
+
+    ready: every list that created forms is paid, or was released by the internal account.
+    pending: at least one list is not. none: the round has no priced list, which is how a round
+    placed before charges existed looks, and there is nothing to pay. forms and total_cents are
+    what is still owed while pending, and the whole round once it is ready.
+    """
+    rows = conn.execute(
+        "SELECT forms, unit_cents, total_cents, status FROM form_charges WHERE round_id = %s AND forms > 0",
+        (round_id,),
+    ).fetchall()
+    if not rows:
+        return {"status": "none", "forms": 0, "unit_cents": UNIT_CENTS, "total_cents": 0}
+    owed = [row for row in rows if row["status"] not in PAID_STATUSES]
+    counted = owed or rows
+    return {
+        "status": "pending" if owed else "ready",
+        "forms": sum(int(row["forms"]) for row in counted),
+        "unit_cents": int(counted[0]["unit_cents"]),
+        "total_cents": sum(int(row["total_cents"]) for row in counted),
+    }
+
+
+def require_paid(conn, company_id) -> None:
+    """Raise PaymentNotReady when a list of the open round is not paid yet."""
+    _company_id, round_id, _label = _open_round(conn, company_id)
+    if payment_state(conn, round_id)["status"] == "pending":
+        raise PaymentNotReady()
+
+
+def _require_channels(rows: list[dict]) -> None:
+    channels = {row.get("channel") or "email" for row in rows}
+    missing = {channel for channel in channels if not _channel_ready(channel)}
+    if missing:
+        _raise_unconfigured(missing)
+
+
+def plan_step(
+    conn,
+    company_id,
+    step: str,
+    when: datetime | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Choose when one step goes out: the video, the form, or the reminder. Nothing leaves here.
+
+    Each step is planned on its own. The video goes to the people who have no video time yet. The
+    form goes to the people whose form time is empty, and only once all of them have a video
+    time, never earlier than it. The reminder goes to the people who have a form time, never
+    sooner than REMINDER_GAP after the form. None means now. The send pass (process_due) sends
+    each message when its time comes. A list that is not paid blocks every step.
+    """
+    if step not in STEPS:
+        raise ValueError(step)
+    moment = now or datetime.now(timezone.utc)
+    ensure_open_round(conn, company_id)
+    _company_id, round_id, _label = _open_round(conn, company_id)
+    if payment_state(conn, round_id)["status"] == "pending":
+        raise PaymentNotReady()
+    target = _aware(when) if when is not None else moment
+    if target < moment:
+        target = moment
+    if target > moment + MAX_SCHEDULE_AHEAD:
+        raise BadSchedule("too_far")
+
+    if step == "video":
+        rows = conn.execute(
+            "SELECT channel FROM invitations WHERE round_id = %s AND video_due_at IS NULL AND form_due_at IS NULL",
+            (round_id,),
+        ).fetchall()
+        if not rows:
+            raise NothingToSend()
+        if not video_ready():
+            raise VideoNotConfigured()
+        _require_channels(rows)
+        people = conn.execute(
+            """
+            UPDATE invitations SET video_due_at = %s
+            WHERE round_id = %s AND video_due_at IS NULL AND form_due_at IS NULL
+            """,
+            (target, round_id),
+        ).rowcount
+    elif step == "form":
+        rows = conn.execute(
+            "SELECT channel, video_due_at FROM invitations WHERE round_id = %s AND form_due_at IS NULL",
+            (round_id,),
+        ).fetchall()
+        if not rows:
+            raise NothingToSend()
+        if any(row["video_due_at"] is None for row in rows):
+            raise StepBlocked("video_first")
+        latest_video = max(row["video_due_at"] for row in rows)
+        if target < latest_video:
+            raise BadSchedule("form_before_video", latest_video)
+        _require_channels(rows)
+        people = conn.execute(
+            "UPDATE invitations SET form_due_at = %s WHERE round_id = %s AND form_due_at IS NULL",
+            (target, round_id),
+        ).rowcount
+    else:
+        rows = conn.execute(
+            """
+            SELECT channel, sent_at, form_due_at FROM invitations
+            WHERE round_id = %s AND form_due_at IS NOT NULL AND reminder_due_at IS NULL
+            """,
+            (round_id,),
+        ).fetchall()
+        if not rows:
+            waiting_for_form = conn.execute(
+                "SELECT 1 FROM invitations WHERE round_id = %s AND form_due_at IS NULL LIMIT 1",
+                (round_id,),
+            ).fetchone()
+            if waiting_for_form:
+                raise StepBlocked("form_first")
+            raise NothingToSend()
+        earliest = max(row["sent_at"] or row["form_due_at"] for row in rows) + REMINDER_GAP
+        if target < earliest:
+            raise BadSchedule("too_soon", earliest)
+        _require_channels(rows)
+        people = conn.execute(
+            """
+            UPDATE invitations SET reminder_due_at = %s
+            WHERE round_id = %s AND form_due_at IS NOT NULL AND reminder_due_at IS NULL
+            """,
+            (target, round_id),
+        ).rowcount
+    conn.commit()
+    return {
+        "step": step,
+        "people": people,
+        "at": target.isoformat(),
+        "immediate": target <= moment + timedelta(seconds=1),
+    }
+
+
+def cancel_step(conn, company_id, step: str, now: datetime | None = None) -> dict[str, Any]:
+    """Take back a step that is planned for later. A step that is already on its way cannot be.
+
+    Steps are taken back in reverse: the video only while no form time depends on it, and the
+    form only while no reminder does. Raises NothingToSend when there is nothing planned to cancel.
+    """
+    if step not in STEPS:
+        raise ValueError(step)
+    moment = now or datetime.now(timezone.utc)
+    _company_id, round_id, _label = _open_round(conn, company_id)
+    if step == "video":
+        if conn.execute(
+            """
+            SELECT 1 FROM invitations
+            WHERE round_id = %s AND video_sent_at IS NULL AND video_due_at > %s AND form_due_at IS NOT NULL
+            LIMIT 1
+            """,
+            (round_id, moment),
+        ).fetchone():
+            raise StepBlocked("later_step_planned")
+        people = conn.execute(
+            """
+            UPDATE invitations SET video_due_at = NULL
+            WHERE round_id = %s AND video_sent_at IS NULL AND video_due_at > %s AND form_due_at IS NULL
+            """,
+            (round_id, moment),
+        ).rowcount
+    elif step == "form":
+        if conn.execute(
+            """
+            SELECT 1 FROM invitations
+            WHERE round_id = %s AND sent_at IS NULL AND form_due_at > %s AND reminder_due_at IS NOT NULL
+            LIMIT 1
+            """,
+            (round_id, moment),
+        ).fetchone():
+            raise StepBlocked("later_step_planned")
+        people = conn.execute(
+            """
+            UPDATE invitations SET form_due_at = NULL
+            WHERE round_id = %s AND sent_at IS NULL AND form_due_at > %s AND reminder_due_at IS NULL
+            """,
+            (round_id, moment),
+        ).rowcount
+    else:
+        people = conn.execute(
+            """
+            UPDATE invitations SET reminder_due_at = NULL
+            WHERE round_id = %s AND reminder_sent_at IS NULL AND reminder_due_at > %s
+            """,
+            (round_id, moment),
+        ).rowcount
+    if not people:
+        raise NothingToSend()
+    conn.commit()
+    return {"step": step, "people": people}
+
+
 def process_due(
     conn,
     company_id=None,
     now: datetime | None = None,
     max_age: timedelta | None = None,
 ) -> dict[str, int]:
-    """Send every video and every form whose time has come.
+    """Send every video, form and reminder whose time has come.
 
     A video goes first. A form goes only after its video was sent and the
-    VIDEO_LEAD gap has passed, so the person gets them in that order. A channel
+    VIDEO_LEAD gap has passed, so the person gets them in that order. A reminder
+    goes only to someone whose form already left. A channel
     that is not configured is skipped and tried again on the next pass. Only one
     pass runs at a time, so a second worker cannot send the same message twice.
     max_age keeps the automatic pass from retrying an old failure forever: a
@@ -504,21 +724,23 @@ def process_due(
     locked = conn.execute("SELECT pg_try_advisory_lock(%s) AS ok", (_DUE_LOCK,)).fetchone()["ok"]
     if not locked:
         conn.rollback()
-        return {"videos": 0, "forms": 0}
+        return {"videos": 0, "forms": 0, "reminders": 0}
     try:
         videos = _send_due(conn, "video", company_id, moment, max_age)
         forms = _send_due(conn, "form", company_id, moment, max_age)
+        reminders = _send_due(conn, "reminder", company_id, moment, max_age)
     finally:
         conn.rollback()
         conn.execute("SELECT pg_advisory_unlock(%s)", (_DUE_LOCK,))
         conn.commit()
-    return {"videos": videos, "forms": forms}
+    return {"videos": videos, "forms": forms, "reminders": reminders}
 
 
 def _send_due(conn, kind: str, company_id, moment: datetime, max_age: timedelta | None = None) -> int:
     scope = "" if company_id is None else "AND company_id = %s"
     oldest = moment - (timedelta(days=36500) if max_age is None else max_age)
     if kind == "video":
+        # No form time is needed: the video step can be planned before the form step.
         condition = """
             video_due_at IS NOT NULL
             AND video_due_at <= %s
@@ -528,9 +750,20 @@ def _send_due(conn, kind: str, company_id, moment: datetime, max_age: timedelta 
         """
         params: list[Any] = [moment, oldest]
         order = "video_due_at, created_at"
+    elif kind == "reminder":
+        condition = """
+            reminder_due_at IS NOT NULL
+            AND reminder_due_at <= %s
+            AND reminder_due_at > %s
+            AND reminder_sent_at IS NULL
+            AND sent_at IS NOT NULL
+        """
+        params = [moment, oldest]
+        order = "reminder_due_at, created_at"
     else:
         condition = """
-            form_due_at <= %s
+            form_due_at IS NOT NULL
+            AND form_due_at <= %s
             AND form_due_at > %s
             AND sent_at IS NULL
             AND (video_due_at IS NULL OR (video_sent_at IS NOT NULL AND video_sent_at <= %s))
@@ -543,8 +776,7 @@ def _send_due(conn, kind: str, company_id, moment: datetime, max_age: timedelta 
         f"""
         SELECT channel, email, phone, link_token
         FROM invitations
-        WHERE form_due_at IS NOT NULL
-          AND {condition}
+        WHERE {condition}
           {scope}
         ORDER BY {order}
         """,
@@ -582,7 +814,7 @@ def retry_unsent(conn, company_id) -> dict[str, Any]:
 def dispatch_unsent(conn) -> int:
     """One pass over every company. The API runs it at start and then every minute."""
     done = process_due(conn, max_age=AUTO_RETRY_WINDOW)
-    return done["videos"] + done["forms"]
+    return done["videos"] + done["forms"] + done["reminders"]
 
 
 def _due_unsent(conn, round_id, moment: datetime, grace: timedelta | None = None) -> list[dict]:
@@ -610,7 +842,8 @@ def _deliver_pending(
 ) -> tuple[list[tuple[str, str]], list[str]]:
     """Send pairs that are already stored. Mark the ones that left, then commit that mark.
 
-    kind is "form" or "video". A video is marked in video_sent_at, a form in sent_at.
+    kind is "form", "video" or "reminder". A video is marked in video_sent_at, a form in sent_at,
+    a reminder in reminder_sent_at.
     """
     if not pairs:
         return [], []
@@ -668,7 +901,7 @@ def mark_sent(
     moment: datetime | None = None,
 ) -> None:
     """Record that a message left. A form sets sent_at and a video sets video_sent_at."""
-    column = "video_sent_at" if kind == "video" else "sent_at"
+    column = {"video": "video_sent_at", "reminder": "reminder_sent_at"}.get(kind, "sent_at")
     when = moment or datetime.now(timezone.utc)
     for _address, token in sent:
         conn.execute(
@@ -751,6 +984,77 @@ def list_invitations(conn, company_id) -> dict[str, Any]:
         "held": int(row["held"]),
         "scheduled": scheduled,
         "video_ready": video_ready(),
+        "payment": payment_state(conn, round_id),
+        "steps": _step_states(conn, round_id),
+    }
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
+def _step_states(conn, round_id) -> dict[str, Any]:
+    """Where each step of the open round stands, as counts of people and times. No addresses.
+
+    waiting: planned and not yet sent. sent: already sent. unplanned: no time chosen yet.
+    ready: the people a plan_step call would take now (the form needs a video time first, the
+    reminder needs a form time). next_at: the earliest time still waiting. earliest: the first
+    time a plan_step call would accept, when there is a limit.
+    """
+    row = conn.execute(
+        """
+        SELECT
+          count(*) AS total,
+          count(*) FILTER (WHERE video_due_at IS NOT NULL AND video_sent_at IS NULL) AS v_waiting,
+          count(*) FILTER (WHERE video_sent_at IS NOT NULL) AS v_sent,
+          count(*) FILTER (WHERE video_due_at IS NULL AND form_due_at IS NULL) AS v_unplanned,
+          min(video_due_at) FILTER (WHERE video_due_at IS NOT NULL AND video_sent_at IS NULL) AS v_next,
+          count(*) FILTER (WHERE form_due_at IS NOT NULL AND sent_at IS NULL) AS f_waiting,
+          count(*) FILTER (WHERE sent_at IS NOT NULL) AS f_sent,
+          count(*) FILTER (WHERE form_due_at IS NULL) AS f_unplanned,
+          count(*) FILTER (WHERE form_due_at IS NULL AND video_due_at IS NOT NULL) AS f_ready,
+          min(form_due_at) FILTER (WHERE form_due_at IS NOT NULL AND sent_at IS NULL) AS f_next,
+          max(video_due_at) FILTER (WHERE form_due_at IS NULL AND video_due_at IS NOT NULL) AS f_earliest,
+          count(*) FILTER (WHERE reminder_due_at IS NOT NULL AND reminder_sent_at IS NULL) AS r_waiting,
+          count(*) FILTER (WHERE reminder_sent_at IS NOT NULL) AS r_sent,
+          count(*) FILTER (WHERE reminder_due_at IS NULL) AS r_unplanned,
+          count(*) FILTER (WHERE form_due_at IS NOT NULL AND reminder_due_at IS NULL) AS r_ready,
+          min(reminder_due_at) FILTER (WHERE reminder_due_at IS NOT NULL AND reminder_sent_at IS NULL) AS r_next,
+          max(COALESCE(sent_at, form_due_at)) FILTER (
+            WHERE form_due_at IS NOT NULL AND reminder_due_at IS NULL
+          ) AS r_basis
+        FROM invitations
+        WHERE round_id = %s
+        """,
+        (round_id,),
+    ).fetchone()
+    reminder_basis = row["r_basis"]
+    return {
+        "total": int(row["total"]),
+        "video": {
+            "waiting": int(row["v_waiting"]),
+            "sent": int(row["v_sent"]),
+            "unplanned": int(row["v_unplanned"]),
+            "ready": int(row["v_unplanned"]),
+            "next_at": _iso(row["v_next"]),
+            "earliest": None,
+        },
+        "form": {
+            "waiting": int(row["f_waiting"]),
+            "sent": int(row["f_sent"]),
+            "unplanned": int(row["f_unplanned"]),
+            "ready": int(row["f_ready"]),
+            "next_at": _iso(row["f_next"]),
+            "earliest": _iso(row["f_earliest"]),
+        },
+        "reminder": {
+            "waiting": int(row["r_waiting"]),
+            "sent": int(row["r_sent"]),
+            "unplanned": int(row["r_unplanned"]),
+            "ready": int(row["r_ready"]),
+            "next_at": _iso(row["r_next"]),
+            "earliest": _iso(reminder_basis + REMINDER_GAP) if reminder_basis is not None else None,
+        },
     }
 
 

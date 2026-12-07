@@ -39,7 +39,19 @@ O link é só seu. Não o reencaminhe!
   - Category: Utility
   - Header: video, with a sample uploaded. The real video is sent by link at send time, so the sample does not have to be the final file.
   - Body: plain text with **no variables**. The code sends only the header.
-- [ ] Place the tutorial video at `backend/app/assets/video/tutorial.mp4` (or set `TUTORIAL_VIDEO_PATH` on the server). It must be an `mp4`, H.264 video with AAC audio, at most **16 MB** (WhatsApp refuses larger files). Without it, "Enviar formulários" answers that the video is not on the server and nothing is scheduled.
+- [ ] Create the reminder template and wait until Meta marks it **Approved**. It is sent by `scripts/send_reminder.py`, not from the company page:
+  - Name: `cobra_resposta`
+  - Language: Portuguese (BR) — `pt_BR`
+  - Header (text), with a single named variable, `{{sauda}}` (the greeting: `Bom dia`, `Boa tarde`, or `Boa noite`). The variable is in the **header**, so the code sends it as a header parameter. The body and the footer are fixed text with no variable, and there is no button: the person's own link is the one already sent in the form message.
+
+```
+(header)  Olá! {{sauda}}!
+(body)    Você já respondeu o questionário de riscos psicossociais? Se não, ainda dá tempo!! é só clicar no link, demora uns 10 minutos! Caso já tenha respondido, fica nosso agradecimento!
+(footer)  O link é anônimo e de uso único.
+```
+
+  - Run `py -3 scripts/send_reminder.py "<contact-file>"` for a dry run (nothing is sent), then with `--only "<one number>" --send` to test on one phone, then `--send` for all. `--sauda "Boa tarde"` changes the greeting. The script does not read or change invitations, so it also reaches people who already answered, and the text thanks them. It prints the numbers Meta refused, as a file to run it on again.
+- [ ] Place the tutorial video at `backend/app/assets/video/tutorial.mp4` (or set `TUTORIAL_VIDEO_PATH` on the server). It must be an `mp4`, H.264 video with AAC audio, at most **16 MB** (WhatsApp refuses larger files). Without it, the video row of step 2 on `/empresa` answers that the video is not on the server and nothing is scheduled.
 - [ ] Put these two lines in the repo-root `debt.txt`, and store the same values as Actions secrets `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`. The deploy writes those two lines into `/opt/stephan/debt.txt` and leaves every other line there:
 
 ```

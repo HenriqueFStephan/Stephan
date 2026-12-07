@@ -5,7 +5,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { I18nService } from '../../core/i18n';
-import { CompanyOverview, RoundClosed } from '../../core/models';
+import { CompanyOverview, InvitationRoster, RoundClosed, StepState } from '../../core/models';
 import { CompanyComponent } from './company.component';
 
 const PASSAGE_KEY = 'stephan-company-passage';
@@ -32,6 +32,33 @@ const NEVER_CLOSES = new Observable<RoundClosed>(() => undefined);
 // A download that never answers, to see the buttons while it runs.
 const NEVER_RESPONDS = new Observable<HttpResponse<Blob>>(() => undefined);
 
+function stepState(partial: Partial<StepState> = {}): StepState {
+  return { waiting: 0, sent: 0, unplanned: 3, ready: 0, next_at: null, earliest: null, ...partial };
+}
+
+/** The open round as the server reports it: three people, a payment and the three steps. */
+function roster(options: {
+  payment: 'pending' | 'ready';
+  video?: Partial<StepState>;
+  form?: Partial<StepState>;
+  reminder?: Partial<StepState>;
+}): InvitationRoster {
+  return {
+    round_label: 'rodada-1',
+    invited: 3,
+    responded_percent: null,
+    waiting_percent: null,
+    unsent: [],
+    payment: { status: options.payment, forms: 3, unit_cents: 1000, total_cents: 3000 },
+    steps: {
+      total: 3,
+      video: stepState({ ready: 3, ...options.video }),
+      form: stepState(options.form),
+      reminder: stepState(options.reminder),
+    },
+  };
+}
+
 describe('CompanyComponent', () => {
   let fixture: ComponentFixture<CompanyComponent>;
   let api: jasmine.SpyObj<ApiService>;
@@ -45,6 +72,11 @@ describe('CompanyComponent', () => {
       'getCompanyInvitations',
       'retryCompanyInvitations',
       'sendCompanyInvitations',
+      'planCompanyStep',
+      'cancelCompanyStep',
+      'getTutorialVideo',
+      'uploadCompanyInvitations',
+      'quoteCompanyInvitations',
       'getCompanyAccounts',
       'downloadCompanyResults',
       'downloadAccountResults',
@@ -131,7 +163,7 @@ describe('CompanyComponent', () => {
     expect(root.querySelector('#weeks-title')).toBeNull();
     expect(root.textContent).not.toContain('100 pessoas');
     expect(root.textContent).not.toContain('Demonstração');
-    expect(root.querySelector('#invite-title')?.textContent).toContain('Enviar formulários');
+    expect(root.querySelector('#invite-title')?.textContent).toContain('1. Participantes');
     expect(root.querySelector('#rounds-title')?.textContent).toContain('Rodadas');
     expect(root.textContent).toContain('rodada-1');
     expect(root.textContent).toContain('40%');
@@ -276,59 +308,10 @@ describe('CompanyComponent', () => {
     expect(root.textContent).toContain('Ocultar estatísticas');
   });
 
-  it('shows payment before the list goes out, and a skip only for the admin company', () => {
-    api.loginCompany.and.returnValue(
-      of({ success: true, passage: 'clearance', company_name: 'Uso interno', company_slug: 'internal' }),
-    );
-    const component = create();
-    fixture.detectChanges();
-    component.username = 'admin';
-    component.password = 'secret';
-    component.login();
-    component.preview = {
-      forms: 2,
-      unit_cents: 1000,
-      total_cents: 2000,
-      provisional: true,
-      methods: ['pix', 'boleto'],
-      ignored_empty: 0,
-      duplicates_in_file: [],
-      already_invited: [],
-      invalid: [],
-    };
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const confirm = Array.from(root.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Confirmar pagamento e salvar a lista'),
-    ) as HTMLButtonElement;
-    expect(confirm.disabled).toBeTrue();
-    expect(root.textContent).toContain('Pular pagamento e salvar a lista');
-    expect(root.textContent).toContain('R$ 10 por formulário. Este valor não é o preço final.');
-    expect(root.textContent).toContain('Pix');
-
-    component.companySlug = 'hse-it';
-    fixture.detectChanges();
-    expect(root.textContent).not.toContain('Pular pagamento e salvar a lista');
-    expect(root.textContent).toContain('Confirmar pagamento e salvar a lista');
-  });
-
-  describe('sending the video and the form', () => {
-    function signIn(held: number): CompanyComponent {
+  describe('the company page header', () => {
+    function signIn(slug = 'hse-it'): CompanyComponent {
       api.loginCompany.and.returnValue(
-        of({ success: true, passage: 'clearance', company_name: 'Uso interno', company_slug: 'internal' }),
-      );
-      api.getCompanyInvitations.and.returnValue(
-        of({
-          round_label: 'rodada-1',
-          invited: 0,
-          responded_percent: null,
-          waiting_percent: null,
-          unsent: [],
-          held,
-          scheduled: [],
-          video_ready: true,
-        }),
+        of({ success: true, passage: 'clearance', company_name: 'Acme Ltda', company_slug: slug }),
       );
       const component = create();
       fixture.detectChanges();
@@ -339,125 +322,23 @@ describe('CompanyComponent', () => {
       return component;
     }
 
-    function inDays(days: number): string {
-      const when = new Date(Date.now() + days * 24 * 3600 * 1000);
-      const pad = (value: number) => String(value).padStart(2, '0');
-      return `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}T10:00`;
-    }
-
-    function pick(label: string): HTMLButtonElement {
+    it('shows the company name as the title, and nothing else in its place', () => {
+      signIn();
       const root = fixture.nativeElement as HTMLElement;
-      return Array.from(root.querySelectorAll('button')).find((button) =>
-        button.textContent?.includes(label),
-      ) as HTMLButtonElement;
-    }
-
-    it('offers nothing to send until a list has been saved', () => {
-      signIn(0);
-      expect((fixture.nativeElement as HTMLElement).querySelector('#send-block')).toBeNull();
+      expect(root.querySelector('h1')?.textContent?.trim()).toBe('Acme Ltda');
+      expect(root.textContent).not.toContain('Resultados do grupo');
     });
 
-    it('opens the choice from the button and sends at once', () => {
-      api.sendCompanyInvitations.and.returnValue(
-        of({ people: 3, video_at: '2026-11-26T12:00:00Z', form_at: '2026-11-26T12:01:00Z', immediate: true }),
-      );
-      const component = signIn(3);
-      const root = fixture.nativeElement as HTMLElement;
-      expect(root.textContent).toContain('Pessoas aguardando o envio: 3.');
-      expect(root.textContent).not.toContain('Confirmar o envio');
-
-      pick('Enviar formulários').click();
-      fixture.detectChanges();
-      expect(root.textContent).toContain('Enviar o vídeo e o formulário agora');
-      expect(root.textContent).toContain('Programar o envio');
-
-      component.confirmSend();
-      fixture.detectChanges();
-      expect(api.sendCompanyInvitations).toHaveBeenCalledWith('clearance', { mode: 'now' });
-      expect(root.textContent).toContain('O vídeo sai agora e o formulário logo depois, para 3 pessoas.');
+    it('no longer carries the long paragraph about how each line of the list is read', () => {
+      signIn();
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Cada linha da lista');
     });
+  });
 
-    it('sends one time for both when they go together', () => {
-      api.sendCompanyInvitations.and.returnValue(
-        of({ people: 2, video_at: '2030-01-10T09:00:00Z', form_at: '2030-01-10T09:00:00Z', immediate: false }),
-      );
-      const component = signIn(2);
-      component.openSend();
-      component.sendMode = 'schedule';
-      component.videoAt = inDays(10);
-      component.confirmSend();
-
-      const request = api.sendCompanyInvitations.calls.mostRecent().args[1];
-      expect(request.mode).toBe('schedule');
-      expect(request.video_at).toBe(new Date(inDays(10)).toISOString());
-      expect(request.form_at).toBe(request.video_at);
-    });
-
-    it('lets the video go days before the form, and never the other way round', () => {
-      api.sendCompanyInvitations.and.returnValue(
-        of({ people: 2, video_at: '2030-01-05T09:00:00Z', form_at: '2030-01-10T09:00:00Z', immediate: false }),
-      );
-      const component = signIn(2);
-      component.openSend();
-      component.sendMode = 'schedule';
-      component.sendTogether = false;
-
-      component.videoAt = inDays(10);
-      component.formAt = inDays(5);
-      expect(component.sendProblem()).toBe('company.sendFormBefore');
-      component.confirmSend();
-      expect(api.sendCompanyInvitations).not.toHaveBeenCalled();
-      expect(component.sendErrorKey).toBe('company.sendFormBefore');
-
-      component.videoAt = inDays(5);
-      component.formAt = inDays(10);
-      expect(component.sendProblem()).toBe('');
-      component.confirmSend();
-      expect(api.sendCompanyInvitations).toHaveBeenCalledTimes(1);
-    });
-
-    it('asks for a time and refuses one that has passed', () => {
-      const component = signIn(2);
-      component.openSend();
-      component.sendMode = 'schedule';
-      expect(component.sendProblem()).toBe('company.sendNeedVideo');
-      component.videoAt = '2020-01-01T09:00';
-      expect(component.sendProblem()).toBe('company.sendPast');
-      component.videoAt = '2099-01-01T09:00';
-      expect(component.sendProblem()).toBe('company.sendTooFar');
-    });
-
-    it('explains a missing video instead of failing silently', () => {
-      api.sendCompanyInvitations.and.returnValue(
-        throwError(
-          () => new HttpErrorResponse({ status: 503, error: { detail: { code: 'video_not_configured' } } }),
-        ),
-      );
-      const component = signIn(2);
-      component.openSend();
-      component.confirmSend();
-      fixture.detectChanges();
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-        'O vídeo de apresentação ainda não está no servidor. Nada foi programado.',
-      );
-      expect(component.sending).toBeFalse();
-    });
-
-    it('lists what is already scheduled', () => {
+  describe('step 1: the participants', () => {
+    function signIn(slug = 'hse-it'): CompanyComponent {
       api.loginCompany.and.returnValue(
-        of({ success: true, passage: 'clearance', company_name: 'Uso interno', company_slug: 'internal' }),
-      );
-      api.getCompanyInvitations.and.returnValue(
-        of({
-          round_label: 'rodada-1',
-          invited: 0,
-          responded_percent: null,
-          waiting_percent: null,
-          unsent: [],
-          held: 0,
-          scheduled: [{ video_at: '2099-01-05T12:00:00Z', form_at: '2099-01-10T12:00:00Z', people: 4 }],
-          video_ready: true,
-        }),
+        of({ success: true, passage: 'clearance', company_name: 'Acme Ltda', company_slug: slug }),
       );
       const component = create();
       fixture.detectChanges();
@@ -465,9 +346,390 @@ describe('CompanyComponent', () => {
       component.password = 'secret';
       component.login();
       fixture.detectChanges();
+      return component;
+    }
+
+    const quote = {
+      forms: 2,
+      unit_cents: 1000,
+      total_cents: 2000,
+      provisional: true,
+      methods: ['pix', 'boleto'],
+      ignored_empty: 0,
+      duplicates_in_file: [],
+      already_invited: [],
+      invalid: [],
+      sections: [{ name: 'Vendas', contacts: 2 }],
+      outside_section: 0,
+      issues: [],
+    };
+
+    it('opens on step 1 with the title, the text and the way to the instructions', () => {
+      const component = signIn();
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.textContent).toContain('Envios programados');
-      expect(root.textContent).toContain('4 pessoas. Vídeo:');
+      expect(component.inviteStep).toBe(1);
+      const panel = root.querySelector('#step-one') as HTMLElement;
+      expect(panel.getAttribute('aria-hidden')).toBe('false');
+      expect(panel.querySelector('#invite-title')?.textContent?.trim()).toBe('1. Participantes');
+      expect(panel.textContent).toContain('Faça o upload do arquivo com o contato por e-mail ou telefone');
+      expect(panel.textContent).toContain('Veja as instruções para formatos aceitos.');
+      expect(root.querySelector('#step-two')?.getAttribute('aria-hidden')).toBe('true');
+      // The help button is the first thing in the card, at the top left.
+      const first = panel.querySelector('.flow__tools .help-button');
+      expect(first).not.toBeNull();
+      expect(first?.compareDocumentPosition(panel.querySelector('#invite-title') as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+
+    it('shows no payment here: the count, the departments and the save button', () => {
+      const component = signIn();
+      component.preview = quote;
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const panel = root.querySelector('#step-one') as HTMLElement;
+      expect(panel.textContent).toContain('Participantes por departamento');
+      expect(panel.textContent).not.toContain('Seções do arquivo');
+      expect(panel.textContent).toContain('2 participantes neste arquivo.');
+      expect(panel.textContent).toContain('Salvar lista');
+      expect(panel.textContent).not.toContain('Confirmar pagamento');
+      expect(panel.textContent).not.toContain('Pular pagamento');
+    });
+
+    it('opens the formats window, explains every format, and closes it with Escape', () => {
+      signIn();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('#help-overlay')).toBeNull();
+      (root.querySelector('.help-button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const dialog = root.querySelector('#help-overlay') as HTMLElement;
+      expect(dialog.getAttribute('role')).toBe('dialog');
+      expect(dialog.getAttribute('aria-modal')).toBe('true');
+      for (const text of ['Excel (.xlsx)', 'CSV (.csv)', 'JSON (.json)', 'Departamentos']) {
+        expect(dialog.textContent).toContain(text);
+      }
+      expect(dialog.textContent).toContain('+55 19 99999-0000');
+      expect(dialog.textContent).toContain('5.000 linhas');
+      expect(document.body.style.overflow).toBe('hidden');
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(root.querySelector('#help-overlay')).toBeNull();
+      expect(document.body.style.overflow).toBe('');
+    });
+
+    it('also opens the formats window from the sentence in the text', () => {
+      signIn();
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('#step-one .link') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(root.querySelector('#help-overlay')).not.toBeNull();
+    });
+
+    it('saves the list, and the card rolls on to step 2', () => {
+      const component = signIn('internal');
+      api.uploadCompanyInvitations.and.returnValue(
+          of({
+            round_label: 'rodada-1',
+            accepted: 2,
+            ignored_empty: 0,
+            duplicates_in_file: [],
+            already_invited: [],
+            invalid: [],
+            not_sent: [],
+            not_configured: [],
+            quote: {
+              charge_id: 'c',
+              forms: 2,
+              unit_cents: 1000,
+              total_cents: 2000,
+              provisional: true,
+              methods: ['pix'],
+              method: '',
+              charged: false,
+            },
+          }),
+        );
+      api.getCompanyInvitations.and.returnValue(of(roster({ payment: 'ready' })));
+      const file = new File(['email\na@x.com\n'], 'lista.csv', { type: 'text/csv' });
+      component.inviteFile = file;
+      component.preview = quote;
+      component.saveInvites(document.createElement('input'));
+      fixture.detectChanges();
+      expect(api.uploadCompanyInvitations).toHaveBeenCalledWith('clearance', file, '', true);
+      expect(component.inviteStep).toBe(2);
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.flow__track')?.classList).toContain('flow__track--two');
+      expect(root.querySelector('#step-two')?.getAttribute('aria-hidden')).toBe('false');
+    });
+
+    it('does not save a list with nobody in it', () => {
+      const component = signIn();
+      component.inviteFile = new File(['x'], 'lista.csv');
+      component.preview = { ...quote, forms: 0 };
+      component.saveInvites(document.createElement('input'));
+      expect(api.uploadCompanyInvitations).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('step 2: sending', () => {
+    function inDays(days: number): string {
+      const when = new Date(Date.now() + days * 24 * 3600 * 1000);
+      const pad = (value: number) => String(value).padStart(2, '0');
+      return `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}T10:00`;
+    }
+
+    function signIn(data: InvitationRoster): CompanyComponent {
+      api.loginCompany.and.returnValue(
+        of({ success: true, passage: 'clearance', company_name: 'Acme Ltda', company_slug: 'hse-it' }),
+      );
+      api.getCompanyInvitations.and.returnValue(of(data));
+      api.planCompanyStep.and.returnValue(
+        of({ step: 'video', people: 3, at: '2026-12-07T12:00:00Z', immediate: true }),
+      );
+      api.cancelCompanyStep.and.returnValue(of({ step: 'video', people: 3 }));
+      api.getTutorialVideo.and.returnValue(of(new Blob(['x'], { type: 'video/mp4' })));
+      const component = create();
+      fixture.detectChanges();
+      component.username = 'admin';
+      component.password = 'secret';
+      component.login();
+      fixture.detectChanges();
+      return component;
+    }
+
+    function row(id: string): HTMLElement {
+      return (fixture.nativeElement as HTMLElement).querySelector(`.step[data-step="${id}"]`) as HTMLElement;
+    }
+
+    function button(id: string, cls: string): HTMLButtonElement {
+      return row(id).querySelector(cls) as HTMLButtonElement;
+    }
+
+    it('opens on step 2 when a list is already saved, and shows three rows in order', () => {
+      const component = signIn(roster({ payment: 'ready' }));
+      expect(component.inviteStep).toBe(2);
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('#send-title')?.textContent?.trim()).toBe('2. Envio');
+      const titles = Array.from(root.querySelectorAll('.step__title strong')).map((item) => item.textContent?.trim());
+      expect(titles).toEqual(['1 - Vídeo tutorial', '2 - Formulário', '3 - Lembrete (opcional)']);
+    });
+
+    it('waits for payment: red dot, a way to pay, and every button off', () => {
+      signIn(roster({ payment: 'pending' }));
+      const root = fixture.nativeElement as HTMLElement;
+      const status = root.querySelector('#pay-status') as HTMLElement;
+      expect(status.textContent).toContain('Aguardando pagamento');
+      expect(status.querySelector('.dot--red')).not.toBeNull();
+      expect(status.querySelector('.dot--green')).toBeNull();
+      expect(status.textContent).toContain('Efetuar Pagamento');
+      for (const id of ['video', 'form', 'reminder']) {
+        expect(button(id, '.step__send').disabled).toBeTrue();
+        expect(button(id, '.step__plan').disabled).toBeTrue();
+      }
+    });
+
+    it('opens the payment window from "Efetuar Pagamento"; it only shows the amount and the ways', () => {
+      signIn(roster({ payment: 'pending' }));
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('.status__pay') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const dialog = root.querySelector('#pay-overlay') as HTMLElement;
+      expect(dialog.textContent).toContain('Pagamento');
+      expect(dialog.textContent).toContain('3 formulários');
+      expect(dialog.textContent).toContain('Pix');
+      expect((dialog.querySelector('.button') as HTMLButtonElement).disabled).toBeTrue();
+      (dialog.querySelector('.overlay__close') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(root.querySelector('#pay-overlay')).toBeNull();
+    });
+
+    it('goes green when paid: ready, no pay link, and the video row can go', () => {
+      signIn(roster({ payment: 'ready' }));
+      const root = fixture.nativeElement as HTMLElement;
+      const status = root.querySelector('#pay-status') as HTMLElement;
+      expect(status.textContent).toContain('Pronto para envio');
+      expect(status.querySelector('.dot--green')).not.toBeNull();
+      expect(status.querySelector('.status__pay')).toBeNull();
+      expect(button('video', '.step__send').disabled).toBeFalse();
+      expect(button('video', '.step__plan').disabled).toBeFalse();
+    });
+
+    it('keeps the form off until the video is planned, and the reminder off until the form is', () => {
+      signIn(roster({ payment: 'ready' }));
+      expect(button('form', '.step__send').disabled).toBeTrue();
+      expect(button('reminder', '.step__send').disabled).toBeTrue();
+      expect(row('form').textContent).toContain('Envie ou programe o vídeo primeiro.');
+      expect(row('reminder').textContent).toContain('Envie ou programe o formulário primeiro.');
+    });
+
+    it('lets the form go once the video is planned', () => {
+      signIn(
+        roster({
+          payment: 'ready',
+          video: { waiting: 3, unplanned: 0, next_at: '2099-01-01T12:00:00Z' },
+          form: { ready: 3, earliest: '2099-01-01T12:00:00Z' },
+        }),
+      );
+      expect(button('form', '.step__send').disabled).toBeFalse();
+      expect(row('form').textContent).not.toContain('Envie ou programe o vídeo primeiro.');
+    });
+
+    it('sends the video now', () => {
+      const component = signIn(roster({ payment: 'ready' }));
+      button('video', '.step__send').click();
+      fixture.detectChanges();
+      expect(api.planCompanyStep).toHaveBeenCalledWith('clearance', { step: 'video', mode: 'now' });
+      expect(component.stepBusy).toBe('');
+    });
+
+    it('programs a send for a chosen time, and asks for one first', () => {
+      const component = signIn(roster({ payment: 'ready' }));
+      button('video', '.step__plan').click();
+      fixture.detectChanges();
+      expect(row('video').querySelector('.step__plan-form')).not.toBeNull();
+
+      component.stepAt = '';
+      component.confirmSchedule('video');
+      expect(component.stepErrorKey).toBe('company.stepNeedTime');
+      expect(api.planCompanyStep).not.toHaveBeenCalled();
+
+      component.stepAt = '2020-01-01T09:00';
+      component.confirmSchedule('video');
+      expect(component.stepErrorKey).toBe('company.sendPast');
+
+      component.stepAt = inDays(3);
+      component.confirmSchedule('video');
+      fixture.detectChanges();
+      expect(api.planCompanyStep).toHaveBeenCalledWith('clearance', {
+        step: 'video',
+        mode: 'schedule',
+        at: new Date(inDays(3)).toISOString(),
+      });
+      expect(component.stepOpen).toBe('');
+    });
+
+    it('turns the schedule button into a cancel once the send is scheduled', () => {
+      signIn(
+        roster({ payment: 'ready', video: { waiting: 3, unplanned: 0, next_at: '2099-01-05T12:00:00Z' } }),
+      );
+      expect(row('video').querySelector('.step__plan')).toBeNull();
+      expect(row('video').textContent).toContain('Programado para');
+      const cancel = button('video', '.step__cancel');
+      expect(cancel.textContent).toContain('Cancelar programação');
+      cancel.click();
+      fixture.detectChanges();
+      expect(api.cancelCompanyStep).toHaveBeenCalledWith('clearance', 'video');
+    });
+
+    it('says a row is sent once everyone has it, and offers nothing more there', () => {
+      signIn(roster({ payment: 'ready', video: { sent: 3, unplanned: 0 } }));
+      expect(row('video').textContent).toContain('Enviado para 3 participantes.');
+      expect(button('video', '.step__send').disabled).toBeTrue();
+      expect(button('video', '.step__cancel') ?? null).toBeNull();
+    });
+
+    it('refuses a reminder sooner than two days after the form, and takes one after', () => {
+      const component = signIn(
+        roster({
+          payment: 'ready',
+          video: { sent: 3, unplanned: 0 },
+          form: { waiting: 3, unplanned: 0, next_at: new Date().toISOString() },
+          reminder: { ready: 3, earliest: new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString() },
+        }),
+      );
+      expect(button('reminder', '.step__plan').disabled).toBeFalse();
+      expect(row('reminder').textContent).toContain('O lembrete só pode sair a partir de');
+      component.openSchedule('reminder');
+      component.stepAt = inDays(1);
+      component.confirmSchedule('reminder');
+      expect(component.stepErrorKey).toBe('company.stepTooSoon');
+      expect(api.planCompanyStep).not.toHaveBeenCalled();
+
+      component.stepAt = inDays(5);
+      component.confirmSchedule('reminder');
+      expect(api.planCompanyStep).toHaveBeenCalledTimes(1);
+      expect((api.planCompanyStep as jasmine.Spy).calls.mostRecent().args[1].step).toBe('reminder');
+    });
+
+    it('explains what the server refused, in plain words', () => {
+      const cases: Array<[string, string]> = [
+        ['payment_pending', 'company.stepPaymentPending'],
+        ['video_first', 'company.stepNeedVideo'],
+        ['too_soon', 'company.stepTooSoon'],
+        ['later_step_planned', 'company.stepLaterPlanned'],
+        ['video_not_configured', 'company.sendNoVideo'],
+      ];
+      const component = signIn(roster({ payment: 'ready' }));
+      for (const [code, key] of cases) {
+        (api.planCompanyStep as jasmine.Spy).and.returnValue(
+          throwError(() => new HttpErrorResponse({ status: 409, error: { detail: { code } } })),
+        );
+        component.sendStepNow('video');
+        expect(component.stepErrorKey).withContext(code).toBe(key);
+        expect(component.stepBusy).toBe('');
+      }
+    });
+
+    it('signs out on 401', () => {
+      const component = signIn(roster({ payment: 'ready' }));
+      (api.planCompanyStep as jasmine.Spy).and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+      component.sendStepNow('video');
+      expect(component.phase).toBe('login');
+    });
+
+    it('expands a row with its text: the video, the form brief and the reminder previews', () => {
+      const component = signIn(roster({ payment: 'ready' }));
+      expect(row('video').querySelector('.step__body')).toBeNull();
+
+      (button('video', '.step__toggle')).click();
+      fixture.detectChanges();
+      expect(api.getTutorialVideo).toHaveBeenCalledWith('clearance');
+      expect(row('video').querySelector('video')).not.toBeNull();
+      expect(row('video').textContent).toContain(
+        'Enviamos um curto vídeo tutorial para os participantes, para informá-los sobre o processo.',
+      );
+      expect(button('video', '.step__toggle').getAttribute('aria-expanded')).toBe('true');
+
+      button('form', '.step__toggle').click();
+      fixture.detectChanges();
+      expect(row('video').querySelector('.step__body')).toBeNull();
+      expect(row('form').textContent).toContain('35 perguntas');
+      expect(row('form').textContent).toContain('Não pode ser enviado antes do vídeo.');
+
+      button('reminder', '.step__toggle').click();
+      fixture.detectChanges();
+      const body = row('reminder').querySelector('.step__body') as HTMLElement;
+      expect(body.querySelector('.mail')).not.toBeNull();
+      expect(body.querySelector('.wa')).not.toBeNull();
+      expect(body.textContent).toContain('Este lembrete vai para todos os participantes');
+      expect(body.textContent).toContain('Não pode ser enviado menos de 2 dias depois do formulário.');
+      expect(component.expandedRow).toBe('reminder');
+    });
+
+    it('says when the video cannot be shown, instead of an empty player', () => {
+      signIn(roster({ payment: 'ready' }));
+      (api.getTutorialVideo as jasmine.Spy).and.returnValue(
+        throwError(() => new HttpErrorResponse({ status: 404 })),
+      );
+      button('video', '.step__toggle').click();
+      fixture.detectChanges();
+      expect(row('video').querySelector('video')).toBeNull();
+      expect(row('video').textContent).toContain('Não foi possível mostrar o vídeo agora.');
+    });
+
+    it('can go back to step 1 and forward again', () => {
+      const component = signIn(roster({ payment: 'ready' }));
+      const root = fixture.nativeElement as HTMLElement;
+      (root.querySelector('#step-two .flow__tools .link') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(component.inviteStep).toBe(1);
+      // A fresh read of the round does not pull the company back once it chose.
+      component.goToStep(1);
+      expect(component.inviteStep).toBe(1);
+      (root.querySelector('#go-send') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(component.inviteStep).toBe(2);
     });
   });
 
@@ -657,7 +919,7 @@ describe('CompanyComponent', () => {
       };
       fixture.detectChanges();
       const report = (fixture.nativeElement as HTMLElement).querySelector('.pay .file-report') as HTMLElement;
-      expect(report.textContent).toContain('Fora de qualquer seção');
+      expect(report.textContent).toContain('Fora de qualquer departamento');
       expect(report.textContent).toContain('2 contatos estão antes da primeira seção');
     });
 

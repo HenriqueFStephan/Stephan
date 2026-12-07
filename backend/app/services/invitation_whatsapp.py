@@ -12,6 +12,7 @@ and no variable in the body. Tokens are not logged.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
@@ -25,6 +26,15 @@ GRAPH_VERSION = "v26.0"
 TEMPLATE_NAME = "send_link_form"
 TEMPLATE_LANG = "pt_BR"
 TEMPLATE_VARIABLE = "linkform"
+# The reminder to someone who has not answered. The greeting is the named variable {{sauda}} in the
+# template's HEADER ("Olá! {{sauda}}!"). The body and the footer are fixed text with no variable, and
+# there is no button: the person's link is the one already sent, and the text says so.
+REMINDER_TEMPLATE_NAME = "cobra_resposta"
+REMINDER_TEMPLATE_LANG = "pt_BR"
+REMINDER_VARIABLE = "sauda"
+GREETINGS = ("Bom dia", "Boa tarde", "Boa noite")
+# Brazil has had no daylight saving since 2019, so a fixed offset is the clock the greeting follows.
+_BRASILIA = timezone(timedelta(hours=-3))
 VIDEO_TEMPLATE_NAME = "stephan_video_forca_e_luz"
 VIDEO_TEMPLATE_LANG = "pt_BR"
 
@@ -65,6 +75,47 @@ def build_payload(phone: str, link: str) -> dict:
     }
 
 
+def greeting_at(moment: datetime) -> str:
+    """The greeting the reminder opens with, by the clock in Brasília."""
+    hour = moment.astimezone(_BRASILIA).hour
+    if 5 <= hour < 12:
+        return GREETINGS[0]
+    if 12 <= hour < 18:
+        return GREETINGS[1]
+    return GREETINGS[2]
+
+
+def build_reminder_payload(phone: str, greeting: str) -> dict:
+    """The reminder template, with the greeting as the one named variable of its header. Refuses any other greeting."""
+    if greeting not in GREETINGS:
+        raise ValueError("greeting must be one of: " + ", ".join(GREETINGS))
+    return {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": phone,
+        "type": "template",
+        "template": {
+            "name": REMINDER_TEMPLATE_NAME,
+            "language": {"code": REMINDER_TEMPLATE_LANG},
+            "components": [
+                {
+                    "type": "header",
+                    "parameters": [{"type": "text", "parameter_name": REMINDER_VARIABLE, "text": greeting}],
+                }
+            ],
+        },
+    }
+
+
+def send_reminder(phone: str, greeting: str, settings: Settings | None = None) -> None:
+    """Send the reminder to one number. Raises WhatsAppDeliveryError when Meta refuses the token,
+    and RuntimeError (status and Meta code only) for any other refusal."""
+    current = settings or get_settings()
+    if not whatsapp_ready(current):
+        raise WhatsAppNotConfigured()
+    _post(current, build_reminder_payload(phone, greeting))
+
+
 def build_video_payload(phone: str, link: str) -> dict:
     """The tutorial video. The template has the video as its header and no variable in the body."""
     return {
@@ -90,7 +141,8 @@ def deliver_whatsapp(
 ) -> tuple[list[tuple[str, str]], list[str]]:
     """Send each (phone, token). Return the pairs that were accepted, and the numbers that were not.
 
-    kind is "form" for the questionnaire link and "video" for the tutorial video.
+    kind is "form" for the questionnaire link, "video" for the tutorial video and "reminder" for
+    the reminder template, which carries no link: the link is the one already sent.
     """
     if not pairs:
         return [], []
@@ -100,6 +152,7 @@ def deliver_whatsapp(
     sent: list[tuple[str, str]] = []
     failed: list[str] = []
     abort = False
+    greeting = greeting_at(datetime.now(timezone.utc))
     for phone, token in pairs:
         if abort:
             failed.append(phone)
@@ -107,6 +160,8 @@ def deliver_whatsapp(
         try:
             if kind == "video":
                 _post(current, build_video_payload(phone, video_link(token, current)))
+            elif kind == "reminder":
+                _post(current, build_reminder_payload(phone, greeting))
             else:
                 _post(current, build_payload(phone, invitation_link(token, current)))
         except WhatsAppDeliveryError:

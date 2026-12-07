@@ -485,6 +485,33 @@ class ScheduledSend(BaseModel):
     people: int
 
 
+class StepState(BaseModel):
+    """Where one step (video, form or reminder) stands in the open round. Counts and times only."""
+
+    waiting: int = 0
+    sent: int = 0
+    unplanned: int = 0
+    ready: int = 0
+    next_at: str | None = None
+    earliest: str | None = None
+
+
+class StepStates(BaseModel):
+    total: int = 0
+    video: StepState = Field(default_factory=StepState)
+    form: StepState = Field(default_factory=StepState)
+    reminder: StepState = Field(default_factory=StepState)
+
+
+class PaymentState(BaseModel):
+    """none: nothing priced. pending: a list is not paid. ready: every list is paid or released."""
+
+    status: Literal["none", "pending", "ready"] = "none"
+    forms: int = 0
+    unit_cents: int = 0
+    total_cents: int = 0
+
+
 class InvitationRoster(BaseModel):
     round_label: str
     invited: int
@@ -494,6 +521,32 @@ class InvitationRoster(BaseModel):
     held: int = 0
     scheduled: list[ScheduledSend] = []
     video_ready: bool = False
+    payment: PaymentState = Field(default_factory=PaymentState)
+    steps: StepStates = Field(default_factory=StepStates)
+
+
+class StepRequest(BaseModel):
+    """Plan one step. now sends it at once. schedule needs `at`, with its offset."""
+
+    step: Literal["video", "form", "reminder"]
+    mode: Literal["now", "schedule"]
+    at: datetime | None = None
+
+
+class StepResult(BaseModel):
+    step: str
+    people: int
+    at: str
+    immediate: bool
+
+
+class StepCancel(BaseModel):
+    step: Literal["video", "form", "reminder"]
+
+
+class StepCancelResult(BaseModel):
+    step: str
+    people: int
 
 
 class SendFormsRequest(BaseModel):

@@ -225,6 +225,39 @@ export interface ScheduledSend {
   people: number;
 }
 
+/** The three steps of a round, in the order they go out. */
+export type SendStep = 'video' | 'form' | 'reminder';
+
+/** Where one step stands in the open round. Counts of people and times, never addresses. */
+export interface StepState {
+  /** Planned and not yet sent. */
+  waiting: number;
+  sent: number;
+  /** No time chosen yet. */
+  unplanned: number;
+  /** The people a plan would take now: the form needs a video time, the reminder a form time. */
+  ready: number;
+  /** The earliest time still waiting. */
+  next_at: string | null;
+  /** The first time a plan is accepted, when there is a limit. */
+  earliest: string | null;
+}
+
+export interface StepStates {
+  total: number;
+  video: StepState;
+  form: StepState;
+  reminder: StepState;
+}
+
+/** none: nothing priced. pending: a list is not paid. ready: every list is paid or released. */
+export interface PaymentState {
+  status: 'none' | 'pending' | 'ready';
+  forms: number;
+  unit_cents: number;
+  total_cents: number;
+}
+
 export interface InvitationRoster {
   round_label: string;
   invited: number;
@@ -234,6 +267,27 @@ export interface InvitationRoster {
   held?: number;
   scheduled?: ScheduledSend[];
   video_ready?: boolean;
+  payment?: PaymentState;
+  steps?: StepStates;
+}
+
+export interface StepRequest {
+  step: SendStep;
+  mode: 'now' | 'schedule';
+  /** ISO time with its offset. Needed for schedule. */
+  at?: string;
+}
+
+export interface StepResult {
+  step: SendStep;
+  people: number;
+  at: string;
+  immediate: boolean;
+}
+
+export interface StepCancelResult {
+  step: SendStep;
+  people: number;
 }
 
 export interface SendFormsRequest {

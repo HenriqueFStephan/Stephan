@@ -41,8 +41,7 @@
   </div>
 
   <div class="main main--wide" *ngIf="phase === 'ready'">
-    <p class="eyebrow">{{ companyLabel() }}</p>
-    <h1>{{ 'company.dashboardTitle' | t }}</h1>
+    <h1>{{ companyLabel() }}</h1>
 
     <!-- What the company sees when a file is placed: contacts per section, then what to check. -->
     <ng-template #fileReport let-data let-validate="validate">
@@ -307,206 +306,251 @@
       </ul>
     </section>
 
-    <section class="card" aria-labelledby="invite-title">
-      <h2 id="invite-title">{{ 'company.inviteTitle' | t }}</h2>
-      <p class="note">{{ 'company.inviteLead' | t }}</p>
-      <div class="file-row">
-        <label class="file-field">
-          <span class="file">
-            <input
-              #inviteInput
-              class="file__input"
-              type="file"
-              name="invite-file"
-              accept=".json,.csv,.xlsx,text/csv,application/json"
-              (change)="onInviteFile($event)"
-            />
-            <span class="file__pick">{{ 'company.inviteChoose' | t }}</span>
-            <span class="file__name">{{ inviteFile?.name || ('company.inviteNone' | t) }}</span>
-          </span>
-        </label>
-      </div>
-      <p class="note" *ngIf="quoting">{{ 'company.payQuoting' | t }}</p>
-      <p class="error" *ngIf="inviteErrorKey" role="alert">
-        {{ inviteErrorKey | t:{ columns: inviteUnknownColumns } }}
-      </p>
-      <div class="pay" *ngIf="preview as quote">
-        <ng-container *ngTemplateOutlet="fileReport; context: { $implicit: quote, validate: true }"></ng-container>
-        <h3>{{ 'company.payTitle' | t }}</h3>
-        <p>
-          {{ 'company.payCount' | t:{ forms: quote.forms, unit: money(quote.unit_cents), total: money(quote.total_cents) } }}
-        </p>
-        <p class="note">{{ 'company.payProvisional' | t }}</p>
-        <p class="note">{{ 'company.payGate' | t }}</p>
-        <p class="note" *ngIf="quote.forms === 0">{{ 'company.payNone' | t }}</p>
-        <ng-container *ngIf="quote.forms > 0">
-          <p class="pay__legend">{{ 'company.payChoose' | t }}</p>
-          <label class="choice" *ngFor="let method of quote.methods">
-            <input type="radio" name="pay-method" [value]="method" [(ngModel)]="payMethod" />
-            <span>
-              <strong>{{ ('company.pay.' + method) | t }}</strong>
-              <small>{{ ('company.payNote.' + method) | t }}</small>
-            </span>
-          </label>
-        </ng-container>
-        <div class="pay__actions">
-          <button
-            type="button"
-            class="button"
-            *ngIf="quote.forms > 0"
-            [disabled]="inviteSubmitting || !payMethod"
-            (click)="releaseInvites(inviteInput, false)"
+    <section class="card flow" aria-labelledby="invite-title">
+      <div class="flow__viewport">
+        <div class="flow__track" [class.flow__track--two]="inviteStep === 2">
+          <!-- Step 1: the file. -->
+          <div
+            class="flow__panel"
+            id="step-one"
+            [attr.aria-hidden]="inviteStep !== 1"
+            [attr.inert]="inviteStep !== 1 ? '' : null"
           >
-            {{ inviteSubmitting && !releaseSkip ? ('company.inviteSending' | t) : ('company.payConfirm' | t) }}
-          </button>
-          <button
-            type="button"
-            class="pay__skip"
-            *ngIf="canSkip()"
-            [disabled]="inviteSubmitting"
-            (click)="releaseInvites(inviteInput, true)"
-          >
-            {{ inviteSubmitting && releaseSkip ? ('company.inviteSending' | t) : ('company.paySkip' | t) }}
-          </button>
-        </div>
-        <p class="error" *ngIf="payErrorKey" role="alert">{{ payErrorKey | t }}</p>
-        <p *ngIf="quote.ignored_empty">
-          {{ 'company.inviteEmpty' | t:{ count: quote.ignored_empty } }}
-        </p>
-      </div>
-      <div class="invite-result" *ngIf="inviteResult">
-        <p>{{ 'company.inviteAccepted' | t:{ count: inviteResult.accepted } }}</p>
-        <p *ngIf="inviteResult.ignored_empty">
-          {{ 'company.inviteEmpty' | t:{ count: inviteResult.ignored_empty } }}
-        </p>
-        <ng-container *ngTemplateOutlet="fileReport; context: { $implicit: inviteResult, validate: false }"></ng-container>
-        <ng-container *ngIf="inviteResult.not_sent.length">
-          <h3>{{ 'company.inviteNotSent' | t }}</h3>
-          <ul class="roster">
-            <li *ngFor="let email of inviteResult.not_sent">{{ email }}</li>
-          </ul>
-        </ng-container>
-        <ng-container *ngIf="inviteResult.not_configured?.length">
-          <h3>{{ 'company.inviteNotConfigured' | t }}</h3>
-          <ul class="roster">
-            <li *ngFor="let address of inviteResult.not_configured">{{ address }}</li>
-          </ul>
-        </ng-container>
-      </div>
-      <div class="invite-result" *ngIf="unsent.length">
-        <h3>{{ 'company.inviteNotSent' | t }}</h3>
-        <p class="note">{{ 'company.inviteKept' | t }}</p>
-        <ul class="roster">
-          <li *ngFor="let email of unsent">{{ email }}</li>
-        </ul>
-        <button type="button" class="button" (click)="retryUnsent()" [disabled]="retrying">
-          {{ (retrying ? 'company.inviteRetrying' : 'company.inviteRetry') | t }}
-        </button>
-      </div>
-      <div class="pay send" *ngIf="held > 0 || sendResult || scheduled.length" id="send-block">
-        <h3>{{ 'company.sendTitle' | t }}</h3>
-        <ng-container *ngIf="held > 0">
-          <p>{{ 'company.sendHeld' | t:{ count: held } }}</p>
-          <p class="note">{{ 'company.sendLead' | t }}</p>
-          <button type="button" class="button" *ngIf="!sendOpen" (click)="openSend()">
-            {{ 'company.sendOpen' | t }}
-          </button>
-        </ng-container>
-        <form class="send__form" *ngIf="sendOpen" (ngSubmit)="confirmSend()">
-          <p class="pay__legend">{{ 'company.sendWhen' | t }}</p>
-          <label class="choice">
-            <input type="radio" name="send-mode" value="now" [(ngModel)]="sendMode" />
-            <span>
-              <strong>{{ 'company.sendNow' | t }}</strong>
-              <small>{{ 'company.sendNowNote' | t }}</small>
-            </span>
-          </label>
-          <label class="choice">
-            <input type="radio" name="send-mode" value="schedule" [(ngModel)]="sendMode" />
-            <span>
-              <strong>{{ 'company.sendLater' | t }}</strong>
-              <small>{{ 'company.sendLaterNote' | t }}</small>
-            </span>
-          </label>
-          <div class="send__later" *ngIf="sendMode === 'schedule'">
-            <label class="choice">
-              <input type="radio" name="send-together" [value]="true" [(ngModel)]="sendTogether" />
-              <span>
-                <strong>{{ 'company.sendTogether' | t }}</strong>
-                <small>{{ 'company.sendTogetherNote' | t }}</small>
-              </span>
-            </label>
-            <label class="choice">
-              <input type="radio" name="send-together" [value]="false" [(ngModel)]="sendTogether" />
-              <span>
-                <strong>{{ 'company.sendApart' | t }}</strong>
-                <small>{{ 'company.sendApartNote' | t }}</small>
-              </span>
-            </label>
-            <div class="send__times">
-              <label *ngIf="sendTogether">
-                <span>{{ 'company.sendAt' | t }}</span>
-                <input type="datetime-local" name="send-video-at" [min]="minLocal()" [(ngModel)]="videoAt" />
-              </label>
-              <ng-container *ngIf="!sendTogether">
-                <label>
-                  <span>{{ 'company.sendVideoAt' | t }}</span>
-                  <input type="datetime-local" name="send-video-at" [min]="minLocal()" [(ngModel)]="videoAt" />
-                </label>
-                <label>
-                  <span>{{ 'company.sendFormAt' | t }}</span>
+            <div class="flow__tools">
+              <button type="button" class="help-button" (click)="openHelp($event)">
+                <span class="help-button__mark" aria-hidden="true">?</span>
+                {{ 'company.helpButton' | t }}
+              </button>
+            </div>
+            <h2 id="invite-title">{{ 'company.step1Title' | t }}</h2>
+            <p class="note">
+              {{ 'company.step1Lead' | t }}
+              <button type="button" class="link" (click)="openHelp($event)">{{ 'company.step1Help' | t }}</button>
+            </p>
+            <div class="file-row">
+              <label class="file-field">
+                <span class="file">
                   <input
-                    type="datetime-local"
-                    name="send-form-at"
-                    [min]="videoAt || minLocal()"
-                    [(ngModel)]="formAt"
+                    #inviteInput
+                    class="file__input"
+                    type="file"
+                    name="invite-file"
+                    accept=".json,.csv,.xlsx,text/csv,application/json"
+                    (change)="onInviteFile($event)"
                   />
-                </label>
+                  <span class="file__pick">{{ 'company.inviteChoose' | t }}</span>
+                  <span class="file__name">{{ inviteFile?.name || ('company.inviteNone' | t) }}</span>
+                </span>
+              </label>
+            </div>
+            <p class="note" *ngIf="quoting">{{ 'company.payQuoting' | t }}</p>
+            <p class="error" *ngIf="inviteErrorKey" role="alert">
+              {{ inviteErrorKey | t:{ columns: inviteUnknownColumns } }}
+            </p>
+            <div class="pay" *ngIf="preview as quote">
+              <ng-container *ngTemplateOutlet="fileReport; context: { $implicit: quote, validate: true }"></ng-container>
+              <p>{{ 'company.step1Count' | t:{ forms: quote.forms } }}</p>
+              <p class="note" *ngIf="quote.forms === 0">{{ 'company.payNone' | t }}</p>
+              <p *ngIf="quote.ignored_empty">
+                {{ 'company.inviteEmpty' | t:{ count: quote.ignored_empty } }}
+              </p>
+              <div class="pay__actions">
+                <button
+                  type="button"
+                  class="button"
+                  id="save-list"
+                  *ngIf="quote.forms > 0"
+                  [disabled]="inviteSubmitting"
+                  (click)="saveInvites(inviteInput)"
+                >
+                  {{ (inviteSubmitting ? 'company.inviteSending' : 'company.step1Save') | t }}
+                </button>
+              </div>
+            </div>
+            <div class="invite-result" *ngIf="inviteResult">
+              <p>{{ 'company.inviteAccepted' | t:{ count: inviteResult.accepted } }}</p>
+              <p *ngIf="inviteResult.ignored_empty">
+                {{ 'company.inviteEmpty' | t:{ count: inviteResult.ignored_empty } }}
+              </p>
+              <ng-container *ngTemplateOutlet="fileReport; context: { $implicit: inviteResult, validate: false }"></ng-container>
+              <ng-container *ngIf="inviteResult.not_sent.length">
+                <h3>{{ 'company.inviteNotSent' | t }}</h3>
+                <ul class="roster">
+                  <li *ngFor="let email of inviteResult.not_sent">{{ email }}</li>
+                </ul>
+              </ng-container>
+              <ng-container *ngIf="inviteResult.not_configured?.length">
+                <h3>{{ 'company.inviteNotConfigured' | t }}</h3>
+                <ul class="roster">
+                  <li *ngFor="let address of inviteResult.not_configured">{{ address }}</li>
+                </ul>
               </ng-container>
             </div>
-            <p class="note">{{ 'company.sendTimezone' | t }}</p>
+            <div class="flow__next" *ngIf="hasList && !preview">
+              <button type="button" class="button" id="go-send" (click)="goToStep(2)">
+                {{ 'company.step1GoSend' | t }}
+              </button>
+            </div>
           </div>
-          <p class="error" *ngIf="sendErrorKey" role="alert">{{ sendErrorKey | t }}</p>
-          <div class="pay__actions">
-            <button type="submit" class="button" [disabled]="sending">
-              {{ (sending ? 'company.sendSaving' : 'company.sendConfirm') | t }}
-            </button>
-            <button type="button" class="pay__skip" [disabled]="sending" (click)="closeSend()">
-              {{ 'company.sendCancel' | t }}
-            </button>
+
+          <!-- Step 2: the video, the form and the reminder. -->
+          <div
+            class="flow__panel"
+            id="step-two"
+            [attr.aria-hidden]="inviteStep !== 2"
+            [attr.inert]="inviteStep !== 2 ? '' : null"
+          >
+            <div class="flow__tools">
+              <button type="button" class="link" (click)="goToStep(1)">&larr; {{ 'company.step2Back' | t }}</button>
+            </div>
+            <div class="flow__head">
+              <h2 id="send-title">{{ 'company.step2Title' | t }}</h2>
+              <div class="status" id="pay-status">
+                <p class="status__line" role="status">
+                  <span class="dot" [class.dot--green]="payReady" [class.dot--red]="!payReady" aria-hidden="true"></span>
+                  <span class="status__text">
+                    {{ (payReady ? 'company.payStatusReady' : 'company.payStatusWaiting') | t }}
+                  </span>
+                </p>
+                <button type="button" class="link status__pay" *ngIf="!payReady" (click)="openPay($event)">
+                  {{ 'company.payOpen' | t }}
+                </button>
+              </div>
+            </div>
+            <p class="note" *ngIf="!hasList">{{ 'company.step2Empty' | t }}</p>
+
+            <ul class="steps" *ngIf="hasList">
+              <li class="step" *ngFor="let row of stepRows" [attr.data-step]="row.id">
+                <div class="step__head">
+                  <div class="step__title">
+                    <strong>{{ row.titleKey | t }}</strong>
+                    <span class="step__state" [attr.data-state]="rowState(row.id)">{{ rowLine(row.id) }}</span>
+                  </div>
+                  <div class="step__actions">
+                    <button
+                      type="button"
+                      class="button step__send"
+                      [disabled]="!rowCanAct(row.id)"
+                      (click)="sendStepNow(row.id)"
+                    >
+                      {{ (stepBusy === row.id && !stepOpen ? 'company.stepWorking' : 'company.stepSendNow') | t }}
+                    </button>
+                    <button
+                      type="button"
+                      class="button step__cancel"
+                      *ngIf="rowState(row.id) === 'scheduled'; else planButton"
+                      [disabled]="!rowCanCancel(row.id)"
+                      (click)="cancelStep(row.id)"
+                    >
+                      {{ 'company.stepCancel' | t }}
+                    </button>
+                    <ng-template #planButton>
+                      <button
+                        type="button"
+                        class="button step__plan"
+                        [disabled]="!rowCanAct(row.id)"
+                        [attr.aria-expanded]="stepOpen === row.id"
+                        (click)="stepOpen === row.id ? closeSchedule() : openSchedule(row.id)"
+                      >
+                        {{ 'company.stepSchedule' | t }}
+                      </button>
+                    </ng-template>
+                    <button
+                      type="button"
+                      class="arrow step__toggle"
+                      [class.arrow--open]="expandedRow === row.id"
+                      [attr.aria-expanded]="expandedRow === row.id"
+                      [attr.aria-controls]="'step-body-' + row.id"
+                      [attr.aria-label]="(expandedRow === row.id ? 'company.stepHide' : 'company.stepShow') | t"
+                      (click)="toggleRow(row.id)"
+                    >
+                      <span aria-hidden="true">&#9662;</span>
+                    </button>
+                  </div>
+                </div>
+                <p class="note step__hint" *ngIf="payReady && orderBlock(row.id)">{{ rowBlock(row.id) | t }}</p>
+                <p class="note step__hint" *ngIf="payReady && !orderBlock(row.id) && rowHint(row.id)">{{ rowHint(row.id) }}</p>
+                <p class="error" *ngIf="stepErrorStep === row.id && stepErrorKey" role="alert">{{ stepErrorKey | t }}</p>
+
+                <form class="step__plan-form pay" *ngIf="stepOpen === row.id" (ngSubmit)="confirmSchedule(row.id)">
+                  <label>
+                    <span>{{ 'company.sendAt' | t }}</span>
+                    <input type="datetime-local" [name]="'step-at-' + row.id" [min]="stepMin(row.id)" [(ngModel)]="stepAt" />
+                  </label>
+                  <p class="note">{{ 'company.sendTimezone' | t }}</p>
+                  <div class="pay__actions">
+                    <button type="submit" class="button" [disabled]="!!stepBusy">
+                      {{ (stepBusy === row.id ? 'company.stepWorking' : 'company.stepConfirm') | t }}
+                    </button>
+                    <button type="button" class="pay__skip" [disabled]="!!stepBusy" (click)="closeSchedule()">
+                      {{ 'company.sendCancel' | t }}
+                    </button>
+                  </div>
+                </form>
+
+                <div class="step__body" [id]="'step-body-' + row.id" *ngIf="expandedRow === row.id">
+                  <ng-container [ngSwitch]="row.id">
+                    <ng-container *ngSwitchCase="'video'">
+                      <div class="video">
+                        <video *ngIf="videoUrl" controls preload="metadata" [src]="videoUrl"></video>
+                        <p class="note" *ngIf="videoLoading">{{ 'company.videoLoading' | t }}</p>
+                        <p class="note" *ngIf="videoFailed">{{ 'company.videoFailed' | t }}</p>
+                      </div>
+                      <p>{{ 'company.stepVideoAbout' | t }}</p>
+                    </ng-container>
+
+                    <ng-container *ngSwitchCase="'form'">
+                      <p>{{ 'company.stepFormAbout' | t }}</p>
+                      <p class="note">{{ 'company.stepFormNote' | t }}</p>
+                    </ng-container>
+
+                    <ng-container *ngSwitchCase="'reminder'">
+                      <div class="previews">
+                        <figure class="preview preview--mail">
+                          <figcaption>{{ 'company.previewMail' | t }}</figcaption>
+                          <div class="mail">
+                            <p class="mail__subject">{{ 'company.previewMailSubject' | t }}</p>
+                            <div class="mail__body">
+                              <img class="mail__logo" src="assets/brand/stephan-lockup.png" alt="Stephan" />
+                              <p class="mail__title">{{ 'company.previewMailTitle' | t }}</p>
+                              <p>{{ 'company.previewMailLead' | t }}</p>
+                              <span class="mail__button">{{ 'company.previewMailButton' | t }}</span>
+                              <p class="mail__foot">{{ 'company.previewMailFoot' | t }}</p>
+                            </div>
+                          </div>
+                        </figure>
+                        <figure class="preview preview--wa">
+                          <figcaption>{{ 'company.previewWhatsapp' | t }}</figcaption>
+                          <div class="wa">
+                            <div class="wa__bubble">
+                              <p class="wa__head">{{ 'company.previewWaHeader' | t }}</p>
+                              <p>{{ 'company.previewWaBody' | t }}</p>
+                              <p class="wa__foot">{{ 'company.previewWaFoot' | t }}</p>
+                            </div>
+                          </div>
+                        </figure>
+                      </div>
+                      <p class="note">{{ 'company.previewCaption' | t }}</p>
+                      <p>{{ 'company.stepReminderAbout' | t }}</p>
+                      <p class="note">{{ 'company.stepReminderNote' | t }}</p>
+                    </ng-container>
+                  </ng-container>
+                </div>
+              </li>
+            </ul>
+
+            <div class="invite-result" *ngIf="unsent.length">
+              <h3>{{ 'company.inviteNotSent' | t }}</h3>
+              <p class="note">{{ 'company.inviteKept' | t }}</p>
+              <ul class="roster">
+                <li *ngFor="let email of unsent">{{ email }}</li>
+              </ul>
+              <button type="button" class="button" (click)="retryUnsent()" [disabled]="retrying">
+                {{ (retrying ? 'company.inviteRetrying' : 'company.inviteRetry') | t }}
+              </button>
+            </div>
           </div>
-        </form>
-        <p class="error" *ngIf="!sendOpen && sendErrorKey" role="alert">{{ sendErrorKey | t }}</p>
-        <p class="note" *ngIf="sendResult && sendResult.immediate">
-          {{ 'company.sendDoneNow' | t:{ count: sendResult.people } }}
-        </p>
-        <p class="note" *ngIf="sendResult && !sendResult.immediate">
-          {{
-            'company.sendDoneLater'
-              | t:{
-                  count: sendResult.people,
-                  video: stamp(sendResult.video_at),
-                  form: stamp(sendResult.form_at)
-                }
-          }}
-        </p>
-        <ng-container *ngIf="scheduled.length">
-          <h3>{{ 'company.scheduledTitle' | t }}</h3>
-          <ul class="roster">
-            <li *ngFor="let item of scheduled">
-              <ng-container *ngIf="sendingNow(item); else later">{{ 'company.scheduledSending' | t }}: </ng-container>
-              <ng-template #later></ng-template>
-              {{
-                'company.scheduledLine'
-                  | t:{
-                      people: item.people,
-                      video: stamp(item.video_at),
-                      form: stamp(item.form_at)
-                    }
-              }}
-            </li>
-          </ul>
-        </ng-container>
+        </div>
       </div>
     </section>
 
@@ -799,5 +843,109 @@
 
     <p class="reference" *ngIf="overview.respondent_count">{{ 'company.reference' | t }}</p>
     </ng-container>
+
+    <!-- Windows over the page. They sit here, outside the sliding card: a transform would trap them. -->
+    <div class="overlay" *ngIf="helpOpen" (click)="closeOverlay()">
+      <div
+        class="overlay__panel"
+        id="help-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="help-title"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="overlay__bar">
+          <h2 id="help-title">{{ 'company.helpTitle' | t }}</h2>
+          <button type="button" class="overlay__close" [attr.aria-label]="'company.overlayClose' | t" (click)="closeOverlay()">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        <div class="overlay__scroll">
+          <p>{{ 'company.helpIntro' | t }}</p>
+
+          <h3>{{ 'company.helpWhatTitle' | t }}</h3>
+          <p>{{ 'company.helpWhat' | t }}</p>
+          <h3>{{ 'company.helpPhoneTitle' | t }}</h3>
+          <p>{{ 'company.helpPhone' | t }}</p>
+          <h3>{{ 'company.helpHeaderTitle' | t }}</h3>
+          <p>{{ 'company.helpHeader' | t }}</p>
+          <h3>{{ 'company.helpDeptTitle' | t }}</h3>
+          <p>{{ 'company.helpDept' | t }}</p>
+          <p class="note">{{ 'company.helpDeptNote' | t }}</p>
+
+          <h3>{{ 'company.helpFormatsTitle' | t }}</h3>
+          <dl class="formats">
+            <dt>{{ 'company.helpFormatExcel' | t }}</dt>
+            <dd>{{ 'company.helpFormatExcelText' | t }}</dd>
+            <dt>{{ 'company.helpFormatCsv' | t }}</dt>
+            <dd>{{ 'company.helpFormatCsvText' | t }}</dd>
+            <dt>{{ 'company.helpFormatJson' | t }}</dt>
+            <dd>{{ 'company.helpFormatJsonText' | t }}</dd>
+          </dl>
+
+          <h3>{{ 'company.helpExamplesTitle' | t }}</h3>
+          <div class="examples">
+            <figure>
+              <figcaption>{{ 'company.helpExampleList' | t }}</figcaption>
+              <pre>{{ exampleList }}</pre>
+            </figure>
+            <figure>
+              <figcaption>{{ 'company.helpExampleDept' | t }}</figcaption>
+              <pre>{{ exampleDept }}</pre>
+            </figure>
+            <figure>
+              <figcaption>{{ 'company.helpExampleJson' | t }}</figcaption>
+              <pre>{{ exampleJson }}</pre>
+            </figure>
+          </div>
+
+          <h3>{{ 'company.helpCheckTitle' | t }}</h3>
+          <ul class="checks">
+            <li>{{ 'company.helpCheck1' | t }}</li>
+            <li>{{ 'company.helpCheck2' | t }}</li>
+            <li>{{ 'company.helpCheck3' | t }}</li>
+            <li>{{ 'company.helpCheck4' | t }}</li>
+            <li>{{ 'company.helpCheck5' | t }}</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" *ngIf="payOpen" (click)="closeOverlay()">
+      <div
+        class="overlay__panel overlay__panel--narrow"
+        id="pay-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pay-title"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="overlay__bar">
+          <h2 id="pay-title">{{ 'company.payOverlayTitle' | t }}</h2>
+          <button type="button" class="overlay__close" [attr.aria-label]="'company.overlayClose' | t" (click)="closeOverlay()">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        <div class="overlay__scroll pay">
+          <p>{{ 'company.payOverlayLead' | t }}</p>
+          <p class="pay-total" *ngIf="payQuote as quote">
+            {{ 'company.payCount' | t:{ forms: quote.forms, unit: money(quote.unit_cents), total: money(quote.total_cents) } }}
+          </p>
+          <p class="note">{{ 'company.payProvisional' | t }}</p>
+          <p class="pay__legend">{{ 'company.payChoose' | t }}</p>
+          <div class="choice choice--static" *ngFor="let method of payMethods">
+            <span>
+              <strong>{{ ('company.pay.' + method) | t }}</strong>
+              <small>{{ ('company.payNote.' + method) | t }}</small>
+            </span>
+          </div>
+          <p class="note">{{ 'company.payUnavailable' | t }}</p>
+          <div class="pay__actions">
+            <button type="button" class="button" disabled>{{ 'company.payAction' | t }}</button>
+            <button type="button" class="pay__skip" (click)="closeOverlay()">{{ 'company.overlayClose' | t }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>

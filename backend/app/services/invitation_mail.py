@@ -53,13 +53,25 @@ _COPY = {
         "lead": "Assista a este vídeo curto. Ele explica como responder ao questionário das condições de trabalho.",
         "button": "Assistir ao vídeo",
     },
+    # The same words as the WhatsApp reminder (template cobra_resposta). The button carries the
+    # person's own link again, which WhatsApp cannot do in that template.
+    "reminder": {
+        "subject": "Stephan — lembrete do questionário",
+        "title": "Você já respondeu o questionário?",
+        "lead": (
+            "Você já respondeu o questionário de riscos psicossociais? Se não, ainda dá tempo! "
+            "É só clicar no botão abaixo, demora uns 10 minutos. "
+            "Caso já tenha respondido, fica nosso agradecimento!"
+        ),
+        "button": "Abrir o questionário",
+    },
 }
 
 
 def build_invitation_message(
     recipient: str, token: str, settings: Settings | None = None, kind: str = "form"
 ) -> EmailMessage:
-    """The form link, or with kind="video" the link to the tutorial video."""
+    """The form link. kind="video" is the link to the tutorial video, kind="reminder" the reminder."""
     current = settings or get_settings()
     sender = (current.smtp_from or current.smtp_username).strip()
     if kind == "video":
@@ -68,7 +80,7 @@ def build_invitation_message(
         link = video_link(token, current)
     else:
         link = invitation_link(token, current)
-    copy = _COPY["video" if kind == "video" else "form"]
+    copy = _COPY.get(kind, _COPY["form"])
     message = EmailMessage()
     message["Subject"] = copy["subject"]
     message["From"] = sender
@@ -84,7 +96,8 @@ def deliver_invitations(
 ) -> tuple[list[tuple[str, str]], list[str]]:
     """Send each (email, token). Return the pairs that left, and the addresses that did not.
 
-    kind is "form" for the questionnaire link and "video" for the tutorial video.
+    kind is "form" for the questionnaire link, "video" for the tutorial video and "reminder" for
+    the reminder. All three leave from the same sender.
     """
     if not pairs:
         return [], []

@@ -27,6 +27,10 @@ import {
   InvitationUploadResult,
   SendFormsRequest,
   SendFormsResult,
+  SendStep,
+  StepCancelResult,
+  StepRequest,
+  StepResult,
   ToolAccessResult,
   ToolDraft,
   ToolSubmitResult,
@@ -209,6 +213,30 @@ export class ApiService {
   sendCompanyInvitations(passage: string, request: SendFormsRequest): Observable<SendFormsResult> {
     return this.http.post<SendFormsResult>(`${this.base}/company/invitations/send`, request, {
       headers: new HttpHeaders({ 'X-Company-Token': passage }),
+    });
+  }
+
+  /** Plan one step: the video, the form, or the reminder. Each is its own call. */
+  planCompanyStep(passage: string, request: StepRequest): Observable<StepResult> {
+    return this.http.post<StepResult>(`${this.base}/company/invitations/step`, request, {
+      headers: new HttpHeaders({ 'X-Company-Token': passage }),
+    });
+  }
+
+  /** Take back a step that is planned for later. */
+  cancelCompanyStep(passage: string, step: SendStep): Observable<StepCancelResult> {
+    return this.http.post<StepCancelResult>(
+      `${this.base}/company/invitations/step/cancel`,
+      { step },
+      { headers: new HttpHeaders({ 'X-Company-Token': passage }) },
+    );
+  }
+
+  /** The tutorial video participants receive, as a file the page can play. */
+  getTutorialVideo(passage: string): Observable<Blob> {
+    return this.http.get(`${this.base}/company/tutorial-video`, {
+      headers: new HttpHeaders({ 'X-Company-Token': passage }),
+      responseType: 'blob',
     });
   }
 

@@ -33,7 +33,7 @@ class UnknownPaymentMethod(Exception):
 
 
 class PaymentRequired(Exception):
-    """A list with new forms is held until a method is confirmed."""
+    """No longer raised when a list is saved. Kept so older imports keep working."""
 
 
 class SkipNotAllowed(Exception):
@@ -50,10 +50,14 @@ def require_method(method: str) -> str:
 def gate_payment(
     slug: str, method: str, skip: bool, forms: int, *, allow_skip: bool = False
 ) -> str | None:
-    """Return the method that releases the list, or None when there is nothing to pay.
+    """Return the method stored with the list, or None when there is none.
 
     The internal company may skip its own list. The internal login may also skip
     when it places a list on another company (``allow_skip``). That records no debit.
+
+    A list can be saved without a method. Saving only stores the people: it is the first
+    step. The charge stays "quoted" and no step can go out until the list is paid, which
+    campaign_store.plan_step checks. A method that is sent must still be a known one.
     """
     if skip:
         if slug != "internal" and not allow_skip:
@@ -63,7 +67,7 @@ def gate_payment(
         return None
     code = method.strip()
     if not code:
-        raise PaymentRequired()
+        return None
     return require_method(code)
 
 

@@ -5,7 +5,6 @@ import pytest
 from app.services.form_pricing import (
     METHODS,
     UNIT_CENTS,
-    PaymentRequired,
     SkipNotAllowed,
     UnknownPaymentMethod,
     gate_payment,
@@ -37,12 +36,12 @@ def test_only_catalog_methods_can_be_chosen():
         require_method("cash")
 
 
-def test_a_list_stays_held_until_payment_and_only_admin_can_skip():
+def test_a_list_can_be_saved_before_payment_and_only_admin_can_skip():
     assert gate_payment("hse-it", "pix", False, 2) == "pix"
     assert gate_payment("internal", "", True, 2) is None
     assert gate_payment("hse-it", "", False, 0) is None
-    with pytest.raises(PaymentRequired):
-        gate_payment("hse-it", "", False, 2)
+    # Saving is the first step and pays nothing: no method is stored, and the steps wait for payment.
+    assert gate_payment("hse-it", "", False, 2) is None
     with pytest.raises(SkipNotAllowed):
         gate_payment("hse-it", "", True, 2)
     with pytest.raises(UnknownPaymentMethod):

@@ -242,7 +242,7 @@ def test_upload_without_smtp_does_not_keep_the_address(postgres, monkeypatch):
     get_settings.cache_clear()
 
 
-def test_quote_prices_the_file_and_the_send_waits_for_payment(postgres):
+def test_quote_prices_the_file_and_only_the_internal_account_can_skip_payment(postgres):
     email = f"pytest-{uuid4().hex}@example.com"
     client = TestClient(app)
     admin = client.post("/api/v1/company/login", json={"username": "admin", "password": "admintest"})
@@ -257,13 +257,6 @@ def test_quote_prices_the_file_and_the_send_waits_for_payment(postgres):
     assert quoted.json()["forms"] == 1
     assert quoted.json()["total_cents"] == 1000
     assert quoted.json()["provisional"] is True
-    held = client.post(
-        "/api/v1/company/invitations",
-        headers={"X-Company-Token": passage},
-        files=payload,
-    )
-    assert held.status_code == 409
-    assert held.json()["detail"]["code"] == "payment_required"
     artigo = client.post(
         "/api/v1/company/login",
         json={"username": "artigo", "password": "voltarassamambanhas"},

@@ -10,6 +10,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Response, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import StringConstraints
 
 from app.db.session import DatabaseUnavailable, connect, ensure_schema
@@ -32,26 +33,34 @@ from app.models.schemas import (
     PasswordReset,
     SendFormsRequest,
     SendFormsResult,
+    StepCancel,
+    StepCancelResult,
+    StepRequest,
+    StepResult,
 )
 from app.services.campaign_store import (
     BadSchedule,
     ChargeNotFound,
     NoOpenRound,
     NothingToSend,
+    PaymentNotReady,
     RoundHasUnsent,
+    StepBlocked,
     VideoNotConfigured,
     add_invitations,
+    cancel_step,
     close_round_and_open_next,
     choose_form_charge,
     list_invitations,
+    plan_step,
     preview_invitations,
     list_rounds,
     process_due,
     release_invitations,
+    require_paid,
     retry_unsent,
 )
 from app.services.form_pricing import (
-    PaymentRequired,
     SkipNotAllowed,
     UnknownPaymentMethod,
     gate_payment,
@@ -73,6 +82,7 @@ from app.services.company_overview import UnknownSection, overview_for_round
 from app.services.results_export import UnknownRound, export_results
 from app.services.invitation_file import InvitationFileError, parse_invitation_file
 from app.services.invitation_mail import MailDeliveryError, MailNotConfigured
+from app.services.invitation_video import video_file
 from app.services.invitation_whatsapp import (
     ChannelsNotConfigured,
     WhatsAppDeliveryError,
@@ -398,8 +408,6 @@ def _upload_for(
             preview = preview_invitations(conn, company_id, parsed)
             try:
                 chosen = gate_payment(slug, method, release, preview["forms"], allow_skip=allow_skip)
-            except PaymentRequired as exc:
-                raise HTTPException(status_code=409, detail={"code": "payment_required"}) from exc
             except SkipNotAllowed as exc:
                 raise HTTPException(status_code=403, detail={"code": "skip_not_allowed"}) from exc
             except UnknownPaymentMethod as exc:
@@ -448,6 +456,8 @@ def _send_for(
     try:
         with connect() as conn:
             ensure_schema(conn)
+            if not admin:
+                require_paid(conn, company_id)
             if body.mode == "now":
                 result = release_invitations(conn, company_id)
             elif body.mode == "form_now":
@@ -458,6 +468,8 @@ def _send_for(
         raise HTTPException(status_code=503, detail={"code": "database_unavailable"}) from exc
     except NoOpenRound as exc:
         raise HTTPException(status_code=409, detail={"code": "no_open_round"}) from exc
+    except PaymentNotReady as exc:
+        raise HTTPException(status_code=409, detail={"code": "payment_pending"}) from exc
     except NothingToSend as exc:
         raise HTTPException(status_code=409, detail={"code": "nothing_to_send"}) from exc
     except BadSchedule as exc:
@@ -628,6 +640,101 @@ def _send_due_now(company_id) -> None:
             process_due(conn, company_id=company_id)
     except Exception as exc:  # the scheduler tries again on its next pass
         log.warning("immediate send did not run: %s", type(exc).__name__)
+
+
+def _step_error(exc: Exception) -> HTTPException:
+    """The same codes for planning and cancelling a step."""
+    if isinstance(exc, DatabaseUnavailable):
+        return HTTPException(status_code=503, detail={"code": "database_unavailable"})
+    if isinstance(exc, NoOpenRound):
+        return HTTPException(status_code=409, detail={"code": "no_open_round"})
+    if isinstance(exc, PaymentNotReady):
+        return HTTPException(status_code=409, detail={"code": "payment_pending"})
+    if isinstance(exc, NothingToSend):
+        return HTTPException(status_code=409, detail={"code": "nothing_to_send"})
+    if isinstance(exc, StepBlocked):
+        return HTTPException(status_code=409, detail={"code": exc.code})
+    if isinstance(exc, BadSchedule):
+        detail: dict = {"code": exc.code}
+        if exc.earliest is not None:
+            detail["earliest"] = exc.earliest.isoformat()
+        return HTTPException(status_code=422, detail=detail)
+    if isinstance(exc, VideoNotConfigured):
+        return HTTPException(status_code=503, detail={"code": "video_not_configured"})
+    if isinstance(exc, MailNotConfigured):
+        return HTTPException(status_code=503, detail={"code": "mail_not_configured"})
+    if isinstance(exc, WhatsAppNotConfigured):
+        return HTTPException(status_code=503, detail={"code": "whatsapp_not_configured"})
+    if isinstance(exc, ChannelsNotConfigured):
+        return HTTPException(status_code=503, detail={"code": "channels_not_configured"})
+    raise exc
+
+
+_STEP_ERRORS = (
+    DatabaseUnavailable,
+    NoOpenRound,
+    PaymentNotReady,
+    NothingToSend,
+    StepBlocked,
+    BadSchedule,
+    VideoNotConfigured,
+    MailNotConfigured,
+    WhatsAppNotConfigured,
+    ChannelsNotConfigured,
+)
+
+
+@router.post("/invitations/step", response_model=StepResult)
+def plan_company_step(
+    body: StepRequest,
+    background: BackgroundTasks,
+    session: CompanySession = Depends(require_company_token),
+) -> StepResult:
+    """Choose when one step goes out: the video, the form, or the reminder. Nothing leaves in this call.
+
+    Each step is its own call. The form needs the video planned first and never goes earlier than
+    it. The reminder needs the form planned and waits two days after it. None of them go out
+    while a list of the round is unpaid. The server sends each message when its time comes.
+    """
+    if body.mode == "schedule" and (body.at is None or body.at.tzinfo is None):
+        raise HTTPException(status_code=422, detail={"code": "bad_schedule"})
+    try:
+        with connect() as conn:
+            ensure_schema(conn)
+            result = plan_step(conn, session.company_id, body.step, body.at if body.mode == "schedule" else None)
+    except _STEP_ERRORS as exc:
+        raise _step_error(exc) from exc
+    if result["immediate"]:
+        background.add_task(_send_due_now, session.company_id)
+    return StepResult.model_validate(result)
+
+
+@router.post("/invitations/step/cancel", response_model=StepCancelResult)
+def cancel_company_step(
+    body: StepCancel,
+    session: CompanySession = Depends(require_company_token),
+) -> StepCancelResult:
+    """Take back a step planned for later. One that is already on its way cannot be taken back."""
+    try:
+        with connect() as conn:
+            ensure_schema(conn)
+            result = cancel_step(conn, session.company_id, body.step)
+    except _STEP_ERRORS as exc:
+        raise _step_error(exc) from exc
+    return StepCancelResult.model_validate(result)
+
+
+@router.get("/tutorial-video")
+def company_tutorial_video(_session: CompanySession = Depends(require_company_token)) -> FileResponse:
+    """The same tutorial video the participants get, so the company can watch what they will see."""
+    path = video_file()
+    if path is None:
+        raise HTTPException(status_code=404, detail={"code": "video_not_configured"})
+    return FileResponse(
+        path,
+        media_type="video/mp4",
+        headers={"Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex"},
+    )
 
 
 @router.post("/invitations/retry", response_model=InvitationRetryResult)
