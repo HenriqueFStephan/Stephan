@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-30T06:57:18.353378+00:00",
+  "updated_at": "2026-12-07T06:56:05.605237+00:00",
   "notes": "Sources already posted in weekly law-report issues. The weekly report skips these DOIs and URLs.",
   "papers": [
     {
@@ -1024,6 +1024,94 @@
       "published": "2026-11-02",
       "category": "psychosocial",
       "first_seen": "2026-11-30"
+    },
+    {
+      "title": "PORTARIA MTE Nº 2.041, DE 19 DE NOVEMBRO DE 2026",
+      "url": "https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/legislacao/portarias-1/portarias-vigentes-3/copy2_of_Portaria_MTE_2041_2026_retificada.pdf/@@display-file/file",
+      "doi": "",
+      "journal": "Diário Oficial da União / Ministério do Trabalho e Emprego",
+      "authors": "LUIZ MARINHO",
+      "year": 2026,
+      "published": "2026-11-23",
+      "category": "nr-1",
+      "first_seen": "2026-12-07"
+    },
+    {
+      "title": "PORTARIA MTE Nº 2.141, DE 3 DE DEZEMBRO DE 2026",
+      "url": "https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/legislacao/portarias-1/portarias-vigentes-3/PortariaMTE2.141de2026formatada.pdf",
+      "doi": "",
+      "journal": "Diário Oficial da União / Ministério do Trabalho e Emprego",
+      "authors": "LUIZ MARINHO",
+      "year": 2026,
+      "published": "2026-12-03",
+      "category": "nr-1",
+      "first_seen": "2026-12-07"
+    },
+    {
+      "title": "Psychosocial Work Factors and Occupational Injury Risk: Evidence from a Three-year Prospective Study in a Middle-Income Country Context",
+      "url": "https://doi.org/10.1097/JOM.0000000000003940",
+      "doi": "10.1097/JOM.0000000000003940",
+      "journal": "Journal of Occupational and Environmental Medicine",
+      "authors": "Mahsa MohammadNamdar et al.",
+      "year": 2026,
+      "published": "2026-12-03",
+      "category": "methods",
+      "first_seen": "2026-12-07"
+    },
+    {
+      "title": "O que a empresa deve fazer com a saúde e segurança ao mudar as escalas?",
+      "url": "https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/perguntas-frequentes/escala-5x2/o-que-a-empresa-deve",
+      "doi": "",
+      "journal": "Perguntas Frequentes — Ministério do Trabalho e Emprego",
+      "authors": "Ministério do Trabalho e Emprego",
+      "year": 2026,
+      "published": "2026-11-25",
+      "category": "nr-1",
+      "first_seen": "2026-12-07"
+    },
+    {
+      "title": "The impact of COVID-19 pandemic on musculoskeletal complaints and psychological outcomes in a representative sample of French workers: a before/after study",
+      "url": "https://doi.org/10.1186/s12995-026-00538-0",
+      "doi": "10.1186/s12995-026-00538-0",
+      "journal": "Journal of Occupational Medicine and Toxicology",
+      "authors": "Jean-Francois Gehanno et al.",
+      "year": 2026,
+      "published": "2026-11-26",
+      "category": "methods",
+      "first_seen": "2026-12-07"
+    },
+    {
+      "title": "A balancing act: key stakeholders' perspectives on work-related psychosocial risk management",
+      "url": "https://doi.org/10.1108/IJWHM-08-2025-0208",
+      "doi": "10.1108/IJWHM-08-2025-0208",
+      "journal": "International Journal of Workplace Health Management",
+      "authors": "Emma Steel et al.",
+      "year": 2026,
+      "published": "2026-12-01",
+      "category": "psychosocial",
+      "first_seen": "2026-12-07"
+    },
+    {
+      "title": "Associations of Workload, Working Time, and Job Insecurity with Psychosocial Safety Climate among Healthcare Workers: A Cross-Sectional Study Protocol",
+      "url": "https://doi.org/10.69855/k3.v1i3.938",
+      "doi": "10.69855/k3.v1i3.938",
+      "journal": "Journal of Occupational Safety, Health, and Environmental Management",
+      "authors": "Anderias Umbu Roga et al.",
+      "year": 2026,
+      "published": "2026-11-24",
+      "category": "methods",
+      "first_seen": "2026-12-07"
+    },
+    {
+      "title": "Psychosocial Conditions among Housekeeping Workers in South Sulawesi’s Hotel Industry: Effort-Reward Imbalance and Job Resources",
+      "url": "https://doi.org/10.37276/sjss.v7i1.814",
+      "doi": "10.37276/sjss.v7i1.814",
+      "journal": "SIGn Journal of Social Science",
+      "authors": "Andi Ade Zulkifli et al.",
+      "year": 2026,
+      "published": "2026-11-26",
+      "category": "methods",
+      "first_seen": "2026-12-07"
     }
   ]
 }
