@@ -316,17 +316,14 @@
             [attr.aria-hidden]="inviteStep !== 1"
             [attr.inert]="inviteStep !== 1 ? '' : null"
           >
-            <div class="flow__tools">
+            <div class="flow__head">
+              <h2 id="invite-title">{{ 'company.step1Title' | t }}</h2>
               <button type="button" class="help-button" (click)="openHelp($event)">
                 <span class="help-button__mark" aria-hidden="true">?</span>
                 {{ 'company.helpButton' | t }}
               </button>
             </div>
-            <h2 id="invite-title">{{ 'company.step1Title' | t }}</h2>
-            <p class="note">
-              {{ 'company.step1Lead' | t }}
-              <button type="button" class="link" (click)="openHelp($event)">{{ 'company.step1Help' | t }}</button>
-            </p>
+            <p class="note">{{ 'company.step1Lead' | t }} {{ 'company.step1Help' | t }}</p>
             <div class="file-row">
               <label class="file-field">
                 <span class="file">
@@ -400,9 +397,11 @@
             [attr.aria-hidden]="inviteStep !== 2"
             [attr.inert]="inviteStep !== 2 ? '' : null"
           >
-            <div class="flow__tools">
-              <button type="button" class="link" (click)="goToStep(1)">&larr; {{ 'company.step2Back' | t }}</button>
-            </div>
+            <!-- Admin only: pretend the payment is still open, to walk through the red state. -->
+            <label class="simulate" *ngIf="isAdmin()">
+              <input type="checkbox" name="simulate-pending" [(ngModel)]="simulatePending" />
+              <span>{{ 'company.simulatePending' | t }}</span>
+            </label>
             <div class="flow__head">
               <h2 id="send-title">{{ 'company.step2Title' | t }}</h2>
               <div class="status" id="pay-status">
@@ -424,7 +423,10 @@
                 <div class="step__head">
                   <div class="step__title">
                     <strong>{{ row.titleKey | t }}</strong>
-                    <span class="step__state" [attr.data-state]="rowState(row.id)">{{ rowLine(row.id) }}</span>
+                    <span class="step__state" [attr.data-state]="rowState(row.id)">
+                      {{ rowLine(row.id) }}
+                      <span class="step__block" *ngIf="payReady && orderBlock(row.id)">{{ rowBlock(row.id) | t }}</span>
+                    </span>
                   </div>
                   <div class="step__actions">
                     <button
@@ -468,7 +470,6 @@
                     </button>
                   </div>
                 </div>
-                <p class="note step__hint" *ngIf="payReady && orderBlock(row.id)">{{ rowBlock(row.id) | t }}</p>
                 <p class="note step__hint" *ngIf="payReady && !orderBlock(row.id) && rowHint(row.id)">{{ rowHint(row.id) }}</p>
                 <p class="error" *ngIf="stepErrorStep === row.id && stepErrorKey" role="alert">{{ stepErrorKey | t }}</p>
 
@@ -548,6 +549,13 @@
               <button type="button" class="button" (click)="retryUnsent()" [disabled]="retrying">
                 {{ (retrying ? 'company.inviteRetrying' : 'company.inviteRetry') | t }}
               </button>
+            </div>
+
+            <div class="flow__back">
+              <button type="button" class="button button--ghost" id="back-to-list" (click)="goToStep(1)">
+                &larr; {{ 'company.step2Back' | t }}
+              </button>
+              <p class="note">{{ 'company.step2BackNote' | t }}</p>
             </div>
           </div>
         </div>

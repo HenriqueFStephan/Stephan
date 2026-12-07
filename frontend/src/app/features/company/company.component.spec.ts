@@ -374,12 +374,15 @@ describe('CompanyComponent', () => {
       expect(panel.textContent).toContain('Faça o upload do arquivo com o contato por e-mail ou telefone');
       expect(panel.textContent).toContain('Veja as instruções para formatos aceitos.');
       expect(root.querySelector('#step-two')?.getAttribute('aria-hidden')).toBe('true');
-      // The help button is the first thing in the card, at the top left.
-      const first = panel.querySelector('.flow__tools .help-button');
-      expect(first).not.toBeNull();
-      expect(first?.compareDocumentPosition(panel.querySelector('#invite-title') as Node)).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      );
+      // The help button sits at the top right, in the same line as the title.
+      const head = panel.querySelector('.flow__head') as HTMLElement;
+      expect(head.querySelector('#invite-title')).not.toBeNull();
+      const help = head.querySelector('.help-button') as HTMLElement;
+      expect(help).not.toBeNull();
+      expect(
+        (head.querySelector('#invite-title') as Node).compareDocumentPosition(help) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
 
     it('shows no payment here: the count, the departments and the save button', () => {
@@ -418,12 +421,12 @@ describe('CompanyComponent', () => {
       expect(document.body.style.overflow).toBe('');
     });
 
-    it('also opens the formats window from the sentence in the text', () => {
+    it('has a single way into the formats window: no second button in the text', () => {
       signIn();
       const root = fixture.nativeElement as HTMLElement;
-      (root.querySelector('#step-one .link') as HTMLButtonElement).click();
-      fixture.detectChanges();
-      expect(root.querySelector('#help-overlay')).not.toBeNull();
+      expect(root.querySelectorAll('#step-one .help-button').length).toBe(1);
+      expect(root.querySelector('#step-one .link')).toBeNull();
+      expect(root.querySelector('#step-one')?.textContent).toContain('Veja as instruções para formatos aceitos.');
     });
 
     it('saves the list, and the card rolls on to step 2', () => {
@@ -561,6 +564,40 @@ describe('CompanyComponent', () => {
       expect(button('reminder', '.step__send').disabled).toBeTrue();
       expect(row('form').textContent).toContain('Envie ou programe o vídeo primeiro.');
       expect(row('reminder').textContent).toContain('Envie ou programe o formulário primeiro.');
+    });
+
+    it('puts the "send the video first" warning in red, in the same line as the row state', () => {
+      signIn(roster({ payment: 'ready' }));
+      const state = row('form').querySelector('.step__state') as HTMLElement;
+      const warning = state.querySelector('.step__block') as HTMLElement;
+      expect(warning.textContent?.trim()).toBe('Envie ou programe o vídeo primeiro.');
+      expect(state.textContent).toContain('Ainda não enviado.');
+      expect(row('form').querySelector('.step__hint')).toBeNull();
+      expect(getComputedStyle(warning).color).not.toBe(getComputedStyle(state).color);
+    });
+
+    it('lets only the admin simulate "waiting for payment" to try the flow', () => {
+      const component = signIn(roster({ payment: 'ready' }));
+      const root = fixture.nativeElement as HTMLElement;
+      // A company login has no such switch, and setting it does nothing.
+      expect(root.querySelector('.simulate')).toBeNull();
+      component.simulatePending = true;
+      expect(component.payReady).toBeTrue();
+
+      component.companySlug = 'internal';
+      fixture.detectChanges();
+      const toggle = root.querySelector('.simulate input') as HTMLInputElement;
+      expect(toggle).not.toBeNull();
+      expect(component.payReady).toBeFalse();
+      const status = root.querySelector('#pay-status') as HTMLElement;
+      expect(status.textContent).toContain('Aguardando pagamento');
+      expect(status.querySelector('.dot--red')).not.toBeNull();
+      expect(button('video', '.step__send').disabled).toBeTrue();
+
+      component.simulatePending = false;
+      fixture.detectChanges();
+      expect(status.textContent).toContain('Pronto para envio');
+      expect(button('video', '.step__send').disabled).toBeFalse();
     });
 
     it('lets the form go once the video is planned', () => {
@@ -721,7 +758,11 @@ describe('CompanyComponent', () => {
     it('can go back to step 1 and forward again', () => {
       const component = signIn(roster({ payment: 'ready' }));
       const root = fixture.nativeElement as HTMLElement;
-      (root.querySelector('#step-two .flow__tools .link') as HTMLButtonElement).click();
+      // The way back sits at the bottom of the card, with its note.
+      const back = root.querySelector('#step-two .flow__back') as HTMLElement;
+      expect(back.textContent).toContain('Após efetuado o pagamento, não é possível trocar a lista.');
+      expect(back.querySelector('#back-to-list')).not.toBeNull();
+      (back.querySelector('#back-to-list') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(component.inviteStep).toBe(1);
       // A fresh read of the round does not pull the company back once it chose.
@@ -929,7 +970,7 @@ describe('CompanyComponent', () => {
         new HttpErrorResponse({ status: 400, error: { detail: { code: 'bad_section', columns: ['[Loja'] } } }),
       );
       fixture.detectChanges();
-      const alert = (fixture.nativeElement as HTMLElement).querySelector('#invite-title ~ [role="alert"]');
+      const alert = (fixture.nativeElement as HTMLElement).querySelector('#step-one [role="alert"]');
       expect(alert?.textContent).toContain('([Loja)');
       expect(alert?.textContent).toContain('Nada foi gravado');
     });

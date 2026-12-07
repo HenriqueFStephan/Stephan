@@ -134,6 +134,8 @@ export class CompanyComponent implements OnInit, OnDestroy {
   roster: InvitationRoster | null = null;
   helpOpen = false;
   payOpen = false;
+  /** Admin only: show step 2 as "waiting for payment" without touching any charge. */
+  simulatePending = false;
   /** The row of step 2 whose details are open. */
   expandedRow: SendStep | '' = '';
   /** The row whose time picker is open, and the time typed in it. */
@@ -614,6 +616,10 @@ export class CompanyComponent implements OnInit, OnDestroy {
 
   /** The payment is green: the internal account, or a charge marked as paid. */
   get payReady(): boolean {
+    // The internal account can pretend the payment is still open. It changes only this page.
+    if (this.isAdmin() && this.simulatePending) {
+      return false;
+    }
     return this.roster?.payment?.status === 'ready';
   }
 
@@ -975,6 +981,7 @@ export class CompanyComponent implements OnInit, OnDestroy {
     this.roster = null;
     this.inviteStep = 1;
     this.stepChosen = false;
+    this.simulatePending = false;
     this.helpOpen = false;
     this.payOpen = false;
     this.unlockPage();
