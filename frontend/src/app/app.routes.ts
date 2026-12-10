@@ -18,6 +18,11 @@ export const routes: Routes = [
       import('./features/tool/tool.component').then((m) => m.ToolComponent),
   },
   {
+    path: 'modeloq',
+    loadComponent: () =>
+      import('./features/modeloq/modeloq.component').then((m) => m.ModeloqComponent),
+  },
+  {
     path: 'empresa',
     loadComponent: () =>
       import('./features/company/company.component').then((m) => m.CompanyComponent),

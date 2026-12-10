@@ -2,6 +2,8 @@
 
 This is the store for one company’s HSE Management Standards Indicator Tool wave: about 300 anonymous answers, plus the invitation list used to send each person a link. It replaces nothing on the public site. A public-site schema (pages, posts, comments, practice contact details) was drafted elsewhere and has been discarded. Do not rebuild it.
 
+`/modeloq` is not this campaign. It is the UNICAMP revalidation page: that study's consent term, then its own Anexo B, then these same 35 items. It posts nothing and it does not use this database.
+
 `/tool` shows a consent page, then the 35 items. On a campaign link the consent page names the company that owns the invitation. The sociodemographic questionnaire is not on the page. With `?t=`, that is the campaign form. Without a token, it is the local reading and posts nothing. The 35 sentences live in `frontend/src/app/features/tool/hse-it.ts` and are not copied into the database. Portuguese is the source; English is translated from it. See [Item wording](#item-wording). Older Anexo B codes can still sit on an answer; the sentences that used to ask for them live in `frontend/src/app/features/tool/profile.ts`. The database stores codes.
 
 ## Where PostgreSQL runs

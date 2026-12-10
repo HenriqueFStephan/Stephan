@@ -17,6 +17,7 @@
 | `frontend/src/app/features/account/` | `/confirmar` opens a signup from the email link. `/senha` asks for a reset and, with `?t=`, stores the new password. |
 | `backend/app/db/schema.sql` | PostgreSQL schema for the HSE campaign. |
 | `docs/TOOL.md` | `/tool` campaign: anonymity, upload formats, local and Lightsail PostgreSQL. |
+| `frontend/src/app/features/modeloq/` | `/modeloq`. UNICAMP revalidation: the study consent term, Anexo B, then the HSE-IT items. Hidden from the header. Posts nothing. |
 | `docs/COMPANY_PORTAL.md` | Demo account, simulated forms, and the plan for real data. |
 | `backend/app/services/results_export.py` | The Excel download of a round or of all rounds (`GET /company/results/export`, admin per company at `/company/accounts/{slug}/results/export`). Aggregate sheets built on `overview_for_round`, plus an anonymous `Respostas` sheet with each form's raw marks (`Perguntas` is its legend). Formula-safe text cells. See `docs/COMPANY_PORTAL.md`. |
 | `backend/app/core/config.py` | Settings from `debt.txt` / `backend/.env`. |

@@ -1,0 +1,120 @@
+@import '../../../styles/variables';
+
+.card--tcle {
+  h1 {
+    font-size: clamp(1.45rem, 3vw, 2rem);
+    line-height: 1.2;
+  }
+
+  h2 {
+    margin: 1.7rem 0 0.75rem;
+    font-size: 1.02rem;
+    letter-spacing: 0.04em;
+  }
+
+  p {
+    margin: 0 0 0.85rem;
+    line-height: 1.65;
+  }
+
+  a {
+    color: $color-primary;
+  }
+}
+
+.tcle__meta {
+  font-weight: 600;
+}
+
+.tcle__sign {
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+.tcle__save {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.tcle__choice {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0.2rem 0 1.2rem;
+
+  label {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  input {
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-top: 0.2rem;
+    accent-color: $color-primary;
+  }
+}
+
+.socio {
+  margin-top: 1.2rem;
+
+  fieldset {
+    border: 0;
+    margin: 0 0 1.2rem;
+    padding: 0;
+  }
+
+  legend {
+    margin-bottom: 0.5rem;
+    padding: 0;
+    font-weight: 600;
+  }
+
+  fieldset.is-missing legend {
+    color: #8a1f16;
+  }
+}
+
+.socio__control {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.socio__unit {
+  color: $color-text-muted;
+}
+
+.socio input[type='number'],
+.socio select {
+  width: min(100%, 22rem);
+  padding: 0.65rem 0.75rem;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg;
+  color: $color-text;
+  font: inherit;
+}
+
+.socio__options {
+  display: grid;
+  gap: 0.4rem;
+
+  label {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    cursor: pointer;
+  }
+
+  input {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: 0.15rem;
+    accent-color: $color-primary;
+  }
+}

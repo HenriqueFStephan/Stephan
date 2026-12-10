@@ -46,7 +46,7 @@ export class AppComponent {
         typeof location !== 'undefined'
           ? location.pathname.split('?')[0].replace(/\/+$/, '')
           : '';
-      const barePaths = ['/studio', '/tool', '/empresa', '/cadastro', '/confirmar', '/senha'];
+      const barePaths = ['/studio', '/tool', '/modeloq', '/empresa', '/cadastro', '/confirmar', '/senha'];
       this.bare = barePaths.includes(routed) || barePaths.includes(here);
     };
     router.events

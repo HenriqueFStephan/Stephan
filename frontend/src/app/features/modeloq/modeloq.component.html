@@ -1,0 +1,174 @@
+<div class="tool" lang="pt-BR">
+  <header class="tool__bar">
+    <a href="/" class="tool__brand" aria-label="Stephan">
+      <img src="assets/brand/stephan-lockup.png" alt="Stephan" />
+    </a>
+    <div class="tool__bar-side">
+      <span class="tool__eyebrow">Pesquisa</span>
+    </div>
+  </header>
+
+  <div class="tool__main">
+    <section *ngIf="phase === 'consent'" class="card card--tcle">
+      <ng-container *ngFor="let block of tcle; trackBy: trackBlock">
+        <h1 *ngIf="block.kind === 'h1'">
+          <ng-container *ngTemplateOutlet="runs; context: { block: block }"></ng-container>
+        </h1>
+        <p *ngIf="block.kind === 'meta'" class="tcle__meta">
+          <ng-container *ngTemplateOutlet="runs; context: { block: block }"></ng-container>
+        </p>
+        <h2 *ngIf="block.kind === 'h2'">
+          <ng-container *ngTemplateOutlet="runs; context: { block: block }"></ng-container>
+        </h2>
+        <p *ngIf="block.kind === 'p'">
+          <ng-container *ngTemplateOutlet="runs; context: { block: block }"></ng-container>
+        </p>
+        <p *ngIf="block.kind === 'sign'" class="tcle__sign">
+          <ng-container *ngTemplateOutlet="runs; context: { block: block }"></ng-container>
+        </p>
+        <p *ngIf="block.kind === 'save'">
+          <button type="button" class="text tcle__save" (click)="saveTerm()">SALVAR</button>
+        </p>
+        <div *ngIf="block.kind === 'choice'" class="tcle__choice" role="radiogroup" aria-label="Consentimento">
+          <label>
+            <input type="radio" name="tcle" value="agree" [checked]="consent === 'agree'" (change)="onConsent($event)" />
+            <span>Concordo em participar desta pesquisa</span>
+          </label>
+          <label>
+            <input type="radio" name="tcle" value="decline" [checked]="consent === 'decline'" (change)="onConsent($event)" />
+            <span>Não concordo em participar da pesquisa</span>
+          </label>
+        </div>
+      </ng-container>
+      <button type="button" class="button button--start" (click)="continueFromTerm()" [disabled]="!consent">
+        {{ consent === 'decline' ? 'Confirmar' : 'Continuar' }}
+      </button>
+    </section>
+
+    <section *ngIf="phase === 'declined'" class="card">
+      <h1>Você decidiu não participar desta pesquisa.</h1>
+      <p class="lead">Você já pode fechar esta página.</p>
+      <button type="button" class="text" (click)="backToTerm()">Voltar ao termo</button>
+    </section>
+
+    <section *ngIf="phase === 'socio'" class="card">
+      <h1>Anexo B — Questionário Sociodemográfico e Ocupacional</h1>
+      <form class="socio" autocomplete="off" (submit)="$event.preventDefault(); continueSocio()">
+        <fieldset *ngFor="let field of fields" [class.is-missing]="socioTried && errorFor(field)">
+          <legend>{{ field.n }}. {{ field.label }}</legend>
+          <div class="socio__control" *ngIf="field.kind === 'number'">
+            <input
+              type="number"
+              inputmode="numeric"
+              [attr.min]="field.min"
+              [attr.max]="field.max"
+              [attr.name]="field.id"
+              [value]="socio[field.id] || ''"
+              (input)="setText(field.id, $event)"
+            />
+            <span class="socio__unit" *ngIf="field.unit">{{ field.unit }}</span>
+          </div>
+          <select
+            *ngIf="field.kind === 'state'"
+            [attr.name]="field.id"
+            (change)="setText(field.id, $event)"
+          >
+            <option value="" [selected]="!socio[field.id]">Selecione</option>
+            <option *ngFor="let state of states" [value]="state.id" [selected]="socio[field.id] === state.id">
+              {{ state.label }}
+            </option>
+          </select>
+          <div
+            *ngIf="field.kind === 'choice'"
+            class="socio__options"
+            role="radiogroup"
+            [attr.aria-label]="field.label"
+          >
+            <label *ngFor="let option of field.options">
+              <input
+                type="radio"
+                [name]="field.id"
+                [value]="option.id"
+                [checked]="socio[field.id] === option.id"
+                (change)="setChoice(field.id, option.id)"
+              />
+              <span>{{ option.label }}</span>
+            </label>
+          </div>
+          <p class="error" *ngIf="socioTried && errorFor(field)" role="alert">{{ errorFor(field) }}</p>
+        </fieldset>
+        <div class="ask__nav">
+          <button type="button" class="text" (click)="backToTerm()">Voltar</button>
+          <button type="submit" class="button">Continuar</button>
+        </div>
+      </form>
+    </section>
+
+    <section *ngIf="phase === 'ask'" class="card">
+      <p class="progress">{{ index + 1 }} de {{ items.length }}</p>
+      <div class="progress__track" aria-hidden="true">
+        <span [style.width.%]="((index + 1) / items.length) * 100"></span>
+      </div>
+      <h2 class="question">{{ current.pt }}</h2>
+      <p *ngIf="current.n === 24" class="shift">Daqui em diante, diga o quanto concorda com a frase.</p>
+      <div class="choices" role="radiogroup" [attr.aria-label]="current.pt">
+        <button
+          type="button"
+          class="choice"
+          *ngFor="let label of scaleLabels(current); let i = index"
+          role="radio"
+          [attr.aria-checked]="answers[index] === i + 1"
+          [class.is-selected]="answers[index] === i + 1"
+          (click)="choose(i + 1)"
+        >
+          <span>{{ label }}</span>
+        </button>
+      </div>
+      <div class="ask__nav">
+        <button type="button" class="text" (click)="backFromAsk()">Voltar</button>
+        <span class="ask__aside">
+          <button
+            *ngIf="index === items.length - 1"
+            type="button"
+            class="button"
+            (click)="finish()"
+            [disabled]="answers[index] == null"
+          >
+            Ver a leitura
+          </button>
+        </span>
+      </div>
+    </section>
+
+    <section *ngIf="phase === 'results'" class="card">
+      <h1>Leitura desta resposta</h1>
+      <p class="lead">Da esquerda para a direita: preto, vermelho, amarelo e verde.</p>
+      <ol class="meters">
+        <li *ngFor="let row of scores">
+          <div class="meter__top">
+            <h3>{{ dimensionName(row.id) }}</h3>
+            <span class="meter__score">{{ meanText(row.mean) }}</span>
+          </div>
+          <p class="meter__about">{{ dimensionAbout(row.id) }}</p>
+          <div class="quartiles" role="img" [attr.aria-label]="dimensionName(row.id) + ': ' + stripeName(row.band)">
+            <span class="quartile quartile--urgent" [class.is-on]="row.band === 'urgent'"></span>
+            <span class="quartile quartile--improve" [class.is-on]="row.band === 'improve'"></span>
+            <span class="quartile quartile--good" [class.is-on]="row.band === 'good'"></span>
+            <span class="quartile quartile--maintain" [class.is-on]="row.band === 'maintain'"></span>
+          </div>
+        </li>
+      </ol>
+      <div class="results__actions">
+        <button type="button" class="button" (click)="copySummary()">
+          {{ copied ? 'Resumo copiado' : 'Copiar resumo' }}
+        </button>
+      </div>
+      <pre *ngIf="summaryText" class="summary">{{ summaryText }}</pre>
+      <p class="reference">
+        Faixas do HSE Management Standards Analysis Tool, com dados de 136 organizações. Isto não é diagnóstico, laudo nem inventário de riscos.
+      </p>
+    </section>
+  </div>
+</div>
+
+<ng-template #runs let-block="block"><ng-container *ngFor="let piece of block.runs"><a *ngIf="piece.href" [href]="piece.href" [attr.target]="isWeb(piece.href) ? '_blank' : null" [attr.rel]="isWeb(piece.href) ? 'noopener noreferrer' : null">{{ piece.text }}</a><ng-container *ngIf="!piece.href">{{ piece.text }}</ng-container></ng-container></ng-template>
