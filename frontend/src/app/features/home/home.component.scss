@@ -164,22 +164,81 @@ h3 {
   color: $color-text;
 }
 
+.section--about {
+  background: $color-bg-dark;
+  color: #d7e4ec;
+}
+
+.section--about h2 {
+  max-width: none;
+  color: #f7f4ec;
+}
+
+.about__layout {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr);
+  gap: 2rem 3rem;
+  align-items: start;
+}
+
+.about__photo {
+  margin: 0;
+}
+
+.about__photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.about__copy {
+  min-width: 0;
+}
+
+#pesquisa .prose {
+  max-width: none;
+  column-count: 2;
+  column-gap: 2.75rem;
+}
+
+#pesquisa .prose p {
+  max-width: none;
+  break-inside: avoid;
+  color: #d7e4ec;
+}
+
 #pesquisa .research__tagline {
   margin-top: 1.25rem;
-  color: $color-text;
+  color: #f7f4ec;
   font-size: 1.12rem;
+  column-span: all;
+}
+
+.about__link {
+  color: #e6eef3;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+.about__link:hover {
+  color: #f7f4ec;
+}
+
+.about__link:focus-visible {
+  outline: 2px solid #f7f4ec;
+  outline-offset: 3px;
 }
 
 .research__byline {
   margin: 2rem 0 0;
-  max-width: 66ch;
-  color: $color-text;
+  max-width: none;
+  color: #f7f4ec;
   font-size: 1.05rem;
   line-height: 1.5;
 }
 
 .research__byline a {
-  color: inherit;
   font-weight: 600;
   text-decoration: none;
 }
@@ -191,7 +250,7 @@ h3 {
 .research__credential {
   display: block;
   margin-top: 0.35rem;
-  color: $color-text-muted;
+  color: #d7e4ec;
   font-weight: 400;
 }
 
@@ -490,8 +549,17 @@ h3 {
     padding: 1.5rem 1.25rem 1rem;
   }
 
-  #conceito .prose {
+  #conceito .prose,
+  #pesquisa .prose {
     column-count: 1;
+  }
+
+  .about__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .about__photo {
+    max-width: 12rem;
   }
 
   .hero__mark {

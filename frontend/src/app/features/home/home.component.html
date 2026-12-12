@@ -139,42 +139,58 @@
   </div>
 </section>
 
-<section class="section" id="pesquisa">
-  <h2>{{ 'home.research.title' | t }}</h2>
-  <div class="prose">
-    <p>
-      {{ 'home.research.p1.beforeThesis' | t
-      }}<a
-        [href]="researchLinks.thesis"
-        target="_blank"
-        rel="noopener noreferrer"
-        >{{ 'home.research.p1.thesisLink' | t }}</a
-      >{{ 'home.research.p1.afterThesis' | t }}
-    </p>
-    <p>
-      {{ 'home.research.p2.before2017' | t
-      }}<a
-        [href]="researchLinks.rbmt2017"
-        target="_blank"
-        rel="noopener noreferrer"
-        >{{ 'home.research.p2.link2017' | t }}</a
-      >{{ 'home.research.p2.after2017' | t
-      }}<a
-        [href]="researchLinks.rbmt2018"
-        target="_blank"
-        rel="noopener noreferrer"
-        >{{ 'home.research.p2.link2018' | t }}</a
-      >{{ 'home.research.p2.after2018' | t }}
-    </p>
-    <p>{{ 'home.research.p3' | t }}</p>
-    <p class="research__tagline">{{ 'home.research.tagline' | t }}</p>
+<section class="section section--about" id="pesquisa">
+  <div class="about__layout">
+    <figure class="about__photo">
+      <img
+        src="assets/people/renata-sobral-stephan.png"
+        [alt]="'home.research.photoAlt' | t"
+        width="384"
+        height="379"
+        loading="lazy"
+      />
+    </figure>
+    <div class="about__copy">
+      <h2>{{ 'home.research.title' | t }}</h2>
+      <div class="prose">
+        <p>
+          {{ 'home.research.p1.beforeThesis' | t
+          }}<a
+            class="about__link"
+            [href]="researchLinks.thesis"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ 'home.research.p1.thesisLink' | t }}</a
+          >{{ 'home.research.p1.afterThesis' | t }}
+        </p>
+        <p>
+          {{ 'home.research.p2.before2017' | t
+          }}<a
+            class="about__link"
+            [href]="researchLinks.rbmt2017"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ 'home.research.p2.link2017' | t }}</a
+          >{{ 'home.research.p2.after2017' | t
+          }}<a
+            class="about__link"
+            [href]="researchLinks.rbmt2018"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ 'home.research.p2.link2018' | t }}</a
+          >{{ 'home.research.p2.after2018' | t }}
+        </p>
+        <p>{{ 'home.research.p3' | t }}</p>
+        <p class="research__tagline">{{ 'home.research.tagline' | t }}</p>
+      </div>
+      <p class="research__byline">
+        <a class="about__link" [href]="researchLinks.site" target="_blank" rel="noopener noreferrer">{{
+          'home.research.name' | t
+        }}</a>
+        <span class="research__credential">{{ 'home.research.credential' | t }}</span>
+      </p>
+    </div>
   </div>
-  <p class="research__byline">
-    <a [href]="researchLinks.site" target="_blank" rel="noopener noreferrer">{{
-      'home.research.name' | t
-    }}</a>
-    <span class="research__credential">{{ 'home.research.credential' | t }}</span>
-  </p>
 </section>
 
 <section class="section" id="entregaveis">

@@ -135,8 +135,9 @@ const ptBR = {
   'home.method.diffClose':
     'Cuidar de quem faz sua empresa acontecer é inteligência de negócios.',
 
-  'home.research.eyebrow': '05 — Pesquisa',
-  'home.research.title': 'Trajetória de pesquisa',
+  'home.research.eyebrow': '05 — Quem somos',
+  'home.research.title': 'Quem somos',
+  'home.research.photoAlt': 'Renata Sobral Stephan',
   'home.research.p1.beforeThesis':
     'Sou psicóloga e pesquiso riscos psicossociais no trabalho há mais de uma década. Em minha ',
   'home.research.p1.thesisLink': 'tese de doutorado',
@@ -1017,8 +1018,9 @@ export const en: Record<MsgKey, string> = {
   'home.method.diffClose':
     'Looking after the people who make your company happen is business intelligence.',
 
-  'home.research.eyebrow': '05 — Research',
-  'home.research.title': 'Research trajectory',
+  'home.research.eyebrow': '05 — About us',
+  'home.research.title': 'About us',
+  'home.research.photoAlt': 'Renata Sobral Stephan',
   'home.research.p1.beforeThesis':
     'I am a psychologist and have researched psychosocial risks at work for more than a decade. In my ',
   'home.research.p1.thesisLink': 'doctoral thesis',

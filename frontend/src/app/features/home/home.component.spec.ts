@@ -43,10 +43,17 @@ describe('HomeComponent', () => {
     expect(root.querySelector('#proximo-passo')).not.toBeNull();
   });
 
-  it('shows the research trajectory section with publication links (issue #20)', () => {
+  it('shows the Quem somos section with portrait and publication links (issue #21)', () => {
     const root = fixture.nativeElement as HTMLElement;
     const section = root.querySelector('#pesquisa');
     expect(section).not.toBeNull();
+    expect(section?.classList.contains('section--about')).toBe(true);
+    expect(section?.querySelector('h2')?.textContent?.trim()).toBe('Quem somos');
+
+    const portrait = section?.querySelector('.about__photo img') as HTMLImageElement | null;
+    expect(portrait?.getAttribute('src')).toContain('renata-sobral-stephan.png');
+    expect(portrait?.getAttribute('alt')).toBe('Renata Sobral Stephan');
+
     expect(section?.textContent).toContain(
       'a vulnerabilidade ao burnout não está na profissão — está na organização do trabalho.',
     );
