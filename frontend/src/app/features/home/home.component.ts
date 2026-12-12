@@ -8,6 +8,15 @@ import { TranslatePipe } from '../../core/i18n';
 export const NR1_NORM_PDF_URL =
   'https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/nr-01-atualizada-2025-i-3.pdf';
 
+/** Research trajectory citations (home research section, issue #20). */
+export const HOME_RESEARCH_LINKS = {
+  thesis: 'https://repositorio.unicamp.br/acervo/detalhe/947379',
+  rbmt2017: 'https://rbmt.org.br/Content/pdf/v15n1a08.pdf',
+  rbmt2018:
+    'https://www.rbmt.org.br/details/292/pt-BR/burnout-e-a-organizacao-do-trabalho-na-enfermagem',
+  site: 'https://www.renatasobralpsicologa.com.br',
+} as const;
+
 type NormItem = {
   bodyKey: string;
   cites: readonly string[];
@@ -50,6 +59,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   } as const;
   readonly gains = [1, 2, 3, 4, 5, 6] as const;
   readonly nr1NormPdfUrl = NR1_NORM_PDF_URL;
+  readonly researchLinks = HOME_RESEARCH_LINKS;
 
   readonly normItems: readonly NormItem[] = [
     { bodyKey: 'home.norm.item.1.body', cites: ['1.5.3.1.4º'] },

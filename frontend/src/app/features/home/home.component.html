@@ -15,6 +15,7 @@
     <a href="#custo">{{ 'home.cost.eyebrow' | t }}</a>
     <a href="#norma">{{ 'home.norm.eyebrow' | t }}</a>
     <a href="#metodo">{{ 'home.method.eyebrow' | t }}</a>
+    <a href="#pesquisa">{{ 'home.research.eyebrow' | t }}</a>
     <a href="#entregaveis">{{ 'home.deliver.eyebrow' | t }}</a>
     <a href="#privacidade">{{ 'home.privacy.eyebrow' | t }}</a>
     <a href="#proximo-passo">{{ 'home.next.eyebrow' | t }}</a>
@@ -136,6 +137,44 @@
     </ul>
     <p class="closing">{{ 'home.method.diffClose' | t }}</p>
   </div>
+</section>
+
+<section class="section" id="pesquisa">
+  <h2>{{ 'home.research.title' | t }}</h2>
+  <div class="prose">
+    <p>
+      {{ 'home.research.p1.beforeThesis' | t
+      }}<a
+        [href]="researchLinks.thesis"
+        target="_blank"
+        rel="noopener noreferrer"
+        >{{ 'home.research.p1.thesisLink' | t }}</a
+      >{{ 'home.research.p1.afterThesis' | t }}
+    </p>
+    <p>
+      {{ 'home.research.p2.before2017' | t
+      }}<a
+        [href]="researchLinks.rbmt2017"
+        target="_blank"
+        rel="noopener noreferrer"
+        >{{ 'home.research.p2.link2017' | t }}</a
+      >{{ 'home.research.p2.after2017' | t
+      }}<a
+        [href]="researchLinks.rbmt2018"
+        target="_blank"
+        rel="noopener noreferrer"
+        >{{ 'home.research.p2.link2018' | t }}</a
+      >{{ 'home.research.p2.after2018' | t }}
+    </p>
+    <p>{{ 'home.research.p3' | t }}</p>
+    <p class="research__tagline">{{ 'home.research.tagline' | t }}</p>
+  </div>
+  <p class="research__byline">
+    <a [href]="researchLinks.site" target="_blank" rel="noopener noreferrer">{{
+      'home.research.name' | t
+    }}</a>
+    <span class="research__credential">{{ 'home.research.credential' | t }}</span>
+  </p>
 </section>
 
 <section class="section" id="entregaveis">

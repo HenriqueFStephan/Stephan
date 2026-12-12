@@ -135,7 +135,27 @@ const ptBR = {
   'home.method.diffClose':
     'Cuidar de quem faz sua empresa acontecer é inteligência de negócios.',
 
-  'home.deliver.eyebrow': '05 — Entregáveis',
+  'home.research.eyebrow': '05 — Pesquisa',
+  'home.research.title': 'Trajetória de pesquisa',
+  'home.research.p1.beforeThesis':
+    'Sou psicóloga e pesquiso riscos psicossociais no trabalho há mais de uma década. Em minha ',
+  'home.research.p1.thesisLink': 'tese de doutorado',
+  'home.research.p1.afterThesis':
+    ' (Saúde Coletiva/Epidemiologia, FCM-Unicamp, 2015), um estudo com 281 profissionais de enfermagem, cheguei a uma conclusão que orienta meu trabalho até hoje: a vulnerabilidade ao burnout não está na profissão — está na organização do trabalho.',
+  'home.research.p2.before2017': 'Em 2017, ',
+  'home.research.p2.link2017': 'publiquei',
+  'home.research.p2.after2017':
+    ' com o professor doutor Sergio Roberto de Lucca, na Revista Brasileira de Medicina do Trabalho, a aplicação do HSE-IT e de grupos focais com 2.284 trabalhadores. O que mais estressava não era fragilidade pessoal: era falta de controle/autonomia e falta de reconhecimento. Em 2018, no ',
+  'home.research.p2.link2018': 'estudo sobre burnout',
+  'home.research.p2.after2018':
+    ' na enfermagem (prevalência de 5,7%), os fatores psicossociais da organização do trabalho apareceram de novo como estressores.',
+  'home.research.p3':
+    'Faço parte da validação do HSE-IT no Brasil. É esse instrumento, combinado a leitura estatística e grupo focal, que uso nas avaliações de riscos psicossociais para empresas: inventário de riscos para o PGR, plano de ação e acompanhamento, em conformidade com a NR-1.',
+  'home.research.tagline': 'O sofrimento psíquico é o sintoma. Nós avaliamos a causa.',
+  'home.research.name': 'Renata Sobral Stephan',
+  'home.research.credential': 'Doutora pela Unicamp',
+
+  'home.deliver.eyebrow': '06 — Entregáveis',
   'home.deliver.title': 'O que a organização recebe',
   'home.deliver.lead':
     'Todos os documentos seguem o formato exigido pela NR-1 e podem ser anexados diretamente ao PGR.',
@@ -150,7 +170,7 @@ const ptBR = {
     'Síntese qualitativa dos grupos focais, com leitura comparativa entre gestão e operação.',
   'home.deliver.item.6': 'Devolutiva para a direção e material de comunicação aos trabalhadores.',
 
-  'home.privacy.eyebrow': '06 — Privacidade',
+  'home.privacy.eyebrow': '07 — Privacidade',
   'home.privacy.title': 'Anonimato e limites do trabalho',
   'home.privacy.p1':
     'As respostas não são identificadas. Os relatórios são exclusivamente agregados e nenhum resultado individual é entregue à organização. Grupos com menos de cinco respondentes são agregados antes da devolutiva, para preservar o anonimato. O tratamento de dados segue a LGPD.',
@@ -997,7 +1017,27 @@ export const en: Record<MsgKey, string> = {
   'home.method.diffClose':
     'Looking after the people who make your company happen is business intelligence.',
 
-  'home.deliver.eyebrow': '05 — Deliverables',
+  'home.research.eyebrow': '05 — Research',
+  'home.research.title': 'Research trajectory',
+  'home.research.p1.beforeThesis':
+    'I am a psychologist and have researched psychosocial risks at work for more than a decade. In my ',
+  'home.research.p1.thesisLink': 'doctoral thesis',
+  'home.research.p1.afterThesis':
+    ' (Collective Health/Epidemiology, FCM-Unicamp, 2015), a study with 281 nursing professionals, I reached a conclusion that guides my work to this day: vulnerability to burnout is not in the profession—it is in how work is organized.',
+  'home.research.p2.before2017': 'In 2017, I ',
+  'home.research.p2.link2017': 'published',
+  'home.research.p2.after2017':
+    ' with Professor Sergio Roberto de Lucca, in the Brazilian Journal of Occupational Medicine, on applying the HSE-IT and focus groups with 2,284 workers. What stressed people most was not personal fragility: it was lack of control/autonomy and lack of recognition. In 2018, a ',
+  'home.research.p2.link2018': 'study on burnout',
+  'home.research.p2.after2018':
+    ' in nursing (prevalence of 5.7%) found psychosocial factors of work organization again as stressors.',
+  'home.research.p3':
+    'I am part of HSE-IT validation in Brazil. That instrument, combined with statistical reading and focus groups, is what I use in psychosocial risk assessments for organizations: risk inventory for the PGR, action plan, and follow-up, in compliance with NR-1.',
+  'home.research.tagline': 'Psychic suffering is the symptom. We assess the cause.',
+  'home.research.name': 'Renata Sobral Stephan',
+  'home.research.credential': 'Doctorate from Unicamp',
+
+  'home.deliver.eyebrow': '06 — Deliverables',
   'home.deliver.title': 'What the organization receives',
   'home.deliver.lead':
     'All documents follow the format required by NR-1 and can be attached directly to the PGR.',
@@ -1012,7 +1052,7 @@ export const en: Record<MsgKey, string> = {
     'Qualitative synthesis of focus groups, with comparative reading between management and operations.',
   'home.deliver.item.6': 'Return session for leadership and communication material for workers.',
 
-  'home.privacy.eyebrow': '06 — Privacy',
+  'home.privacy.eyebrow': '07 — Privacy',
   'home.privacy.title': 'Anonymity and scope of the work',
   'home.privacy.p1':
     'Answers are not identified. Reports are aggregated only and no individual result is delivered to the organization. Groups with fewer than five respondents are aggregated before the return, to preserve anonymity. Data processing follows the LGPD.',

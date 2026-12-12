@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { I18nService } from '../../core/i18n';
-import { HomeComponent, NR1_NORM_PDF_URL } from './home.component';
+import { HomeComponent, HOME_RESEARCH_LINKS, NR1_NORM_PDF_URL } from './home.component';
 
 describe('HomeComponent', () => {
   let fixture: ComponentFixture<HomeComponent>;
@@ -31,15 +31,34 @@ describe('HomeComponent', () => {
     expect(h1?.textContent?.trim()).toBe('Avaliação e gestão de riscos psicossociais');
   });
 
-  it('renders the six content sections from the issue copy', () => {
+  it('renders the seven content sections from the issue copy', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('#conceito')).not.toBeNull();
     expect(root.querySelector('#custo')).not.toBeNull();
     expect(root.querySelector('#norma')).not.toBeNull();
     expect(root.querySelector('#metodo')).not.toBeNull();
+    expect(root.querySelector('#pesquisa')).not.toBeNull();
     expect(root.querySelector('#entregaveis')).not.toBeNull();
     expect(root.querySelector('#privacidade')).not.toBeNull();
     expect(root.querySelector('#proximo-passo')).not.toBeNull();
+  });
+
+  it('shows the research trajectory section with publication links (issue #20)', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const section = root.querySelector('#pesquisa');
+    expect(section).not.toBeNull();
+    expect(section?.textContent).toContain(
+      'a vulnerabilidade ao burnout não está na profissão — está na organização do trabalho.',
+    );
+    expect(section?.textContent).toContain('O sofrimento psíquico é o sintoma. Nós avaliamos a causa.');
+    expect(section?.textContent).toContain('Renata Sobral Stephan');
+
+    const anchors = section?.querySelectorAll('a') ?? [];
+    const hrefs = Array.from(anchors).map((a) => a.getAttribute('href'));
+    expect(hrefs).toContain(HOME_RESEARCH_LINKS.thesis);
+    expect(hrefs).toContain(HOME_RESEARCH_LINKS.rbmt2017);
+    expect(hrefs).toContain(HOME_RESEARCH_LINKS.rbmt2018);
+    expect(hrefs).toContain(HOME_RESEARCH_LINKS.site);
   });
 
   it('lists seven HSE dimensions and three method steps', () => {
