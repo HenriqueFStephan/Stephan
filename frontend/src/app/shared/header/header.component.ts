@@ -12,6 +12,10 @@ import { I18nService, TranslatePipe } from '../../core/i18n';
       <a routerLink="/" fragment="topo" class="brand" aria-label="Stephan">
         <img src="assets/brand/stephan-lockup.png" alt="Stephan" />
       </a>
+      <div class="header__cta">
+        <p class="header__reach">{{ 'nav.reach' | t }}</p>
+        <a class="header__button" routerLink="/contato">{{ 'nav.requestProposal' | t }}</a>
+      </div>
       <nav>
         <a routerLink="/contato">{{ 'nav.contact' | t }}</a>
         <a routerLink="/cadastro">{{ 'nav.register' | t }}</a>

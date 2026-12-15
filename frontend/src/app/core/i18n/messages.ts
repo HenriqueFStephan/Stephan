@@ -6,6 +6,8 @@ const ptBR = {
   'nav.register': 'Cadastro',
   'nav.login': 'Login',
   'nav.lang': 'EN',
+  'nav.requestProposal': 'Solicitar proposta',
+  'nav.reach': 'Campinas/SP e online para empresas em todo o Brasil.',
 
   'hero.title': 'Avaliação e gestão de riscos psicossociais',
   'hero.subtitle': 'Riscos psicossociais: compreender o trabalho para gerenciar o risco.',
@@ -889,6 +891,8 @@ export const en: Record<MsgKey, string> = {
   'nav.register': 'Register',
   'nav.login': 'Login',
   'nav.lang': 'PT',
+  'nav.requestProposal': 'Request a proposal',
+  'nav.reach': 'Campinas/SP and online for companies throughout Brazil.',
 
   'hero.title': 'Psychosocial risk assessment and management',
   'hero.subtitle': 'Psychosocial risks: understand the work to manage the risk.',
