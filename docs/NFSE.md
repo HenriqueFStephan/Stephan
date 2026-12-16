@@ -25,7 +25,7 @@ So "we have to emit in the national system" can mean two workable paths. The acc
 1. The city uses the Emissor Nacional. Someone with the practice's e-CNPJ issues the note there. The consultation portal then finds it with `ambGer` `2`.
 2. The city keeps its own issuer, and the city shares the note with the ADN. The consultation portal still finds it, with `ambGer` `1`, as in the sample.
 
-The Angular app does not emit. A certificate and a gateway token never go in the frontend or in git. They belong in `debt.txt` and on Render, and only after an issuer is actually connected. Until then the payment button records the order and does not charge.
+The Angular app does not emit. A certificate and a gateway token never go in the frontend or in git. They belong in `debt.txt` and on the server, and only after an issuer is actually connected. Until then the payment button records the order and does not charge.
 
 ## What the XML is
 
@@ -137,7 +137,7 @@ Still absent, and required before anyone can emit:
 | `cTribNac`, `cNBS`, and the city's `cTribMun` | Identifies the service | `offer.config.ts`, after the accountant confirms. Not `041601` by default |
 | One sentence that describes this cycle | `xDescServ` | The offer copy, not a new invention per order |
 | Whether a company buyer withholds ISS or federal tax | `vLiq` versus `vServ` | The price breakdown on `/pagamento` |
-| e-CNPJ and the chosen issuer (Emissor Nacional, the city's system, or an API) | Actually sending the DPS | `debt.txt` and Render. Never the Angular app |
+| e-CNPJ and the chosen issuer (Emissor Nacional, the city's system, or an API) | Actually sending the DPS | `debt.txt` and the server. Never the Angular app |
 
 The order file `backend/data/orders.jsonl` already keeps the buyer data a later emission step would read. It is gitignored and it contains the signer's CPF.
 

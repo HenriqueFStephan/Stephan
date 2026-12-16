@@ -2,7 +2,7 @@
 
 Site for a practice that assesses and manages psychosocial risks at work: method, listening, and evidence.
 
-Angular frontend, FastAPI backend, Netlify, and Render. The public page is a single scroll: what the practice does, how it investigates, who is behind it, and a contact form.
+Angular frontend, FastAPI backend, hosted on AWS Lightsail. The public page is a single scroll: what the practice does, how it investigates, who is behind it, and a contact form.
 
 The creative overlay lives at `/studio` (not in the public menu). On localhost it opens without a token. Sending an issue is a dry-run until `GITHUB_STUDIO_TOKEN` is set.
 

@@ -7,8 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 
 
-# Intended production origin. Update this once Netlify assigns the real site URL.
-LIVE_FRONTEND_ORIGINS = ("https://stephan-psico.netlify.app",)
+# Production origin, served by the Lightsail instance.
+LIVE_FRONTEND_ORIGINS = ("https://stephan.net.br",)
 
 
 def configure_cors(app) -> None:

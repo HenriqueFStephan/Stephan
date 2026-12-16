@@ -5,7 +5,7 @@ import { isCnpj, isEmail, isPhone, onlyDigits } from './br-docs';
  * Leave a supplier value empty until it is the real one. The payment page lists what is still blank.
  *
  * Do not put a gateway token, a Pix credential, or a card secret here.
- * Those belong in debt.txt and on Render, and only after a payment institution is connected.
+ * Those belong in debt.txt and on the server, and only after a payment institution is connected.
  * The API stores the order and does not charge.
  */
 export interface OfferConfig {

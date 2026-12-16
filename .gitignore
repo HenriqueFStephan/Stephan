@@ -12,8 +12,10 @@ dist/
 .env
 debt.txt
 *.local
-/invitations.csv
-/invitations.forca_e_luz.csv
+/invitations.*
+/faltante.csv
+/*.xlsx
+/secrets*.txt
 
 # Data & logs
 backend/data/*
@@ -29,8 +31,11 @@ agents/output/
 # OS
 .DS_Store
 Thumbs.db
+* - Copia.*
+
+# Local working media
+/recordings/
 
 # Build
 frontend/dist/
 coverage/
-/invitations.forca_e_luz.sections.csv

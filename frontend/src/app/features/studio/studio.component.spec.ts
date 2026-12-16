@@ -45,7 +45,7 @@ describe('StudioComponent', () => {
     expect(isLocalStudioHost('localhost')).toBeTrue();
     expect(isLocalStudioHost('127.0.0.1')).toBeTrue();
     expect(isLocalStudioHost('::1')).toBeTrue();
-    expect(isLocalStudioHost('stephan-psico.netlify.app')).toBeFalse();
+    expect(isLocalStudioHost('stephan.net.br')).toBeFalse();
   });
 
   it('opens the composer on localhost without a token', () => {

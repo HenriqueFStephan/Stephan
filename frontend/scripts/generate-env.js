@@ -1,5 +1,5 @@
 /**
- * Generates environment.prod.ts from NG_APP_API_URL before Netlify/Render build.
+ * Generates environment.prod.ts from NG_APP_API_URL before the production build.
  *
  * Usage (from frontend/):
  *   set NG_APP_API_URL=/api/v1

@@ -98,13 +98,13 @@ def _health() -> HealthResponse:
 
 @app.get("/health", response_model=HealthResponse, tags=["health"])
 def health() -> HealthResponse:
-    """Render health check. Not proxied by Netlify."""
+    """Health check on the server itself. Not under /api/v1."""
     return _health()
 
 
 @app.get(f"{API_PREFIX}/status", response_model=HealthResponse, tags=["health"])
 def api_status() -> HealthResponse:
-    """Same payload as /health, under /api/v1 so the Netlify proxy can reach it."""
+    """Same payload as /health, under /api/v1 so the web proxy can reach it."""
     return _health()
 
 

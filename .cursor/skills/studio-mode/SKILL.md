@@ -16,6 +16,6 @@ On every `solve` and every `[CORRECTION]` that changes what a visitor sees, upda
 - If that change would leave the overlay, its copy, or its layout behind the pages it frames, update `frontend/src/app/features/studio/` in the same change. Check the panel, the snip layer, and the gate against the new page.
 - Confirm `/studio` still shows the changed page inside the frame, with the header and footer the visitor sees on that route.
 - Do not add `/studio` to the public header or footer.
-- Do not put studio tokens in the frontend. Secrets stay in `debt.txt` and Render.
+- Do not put studio tokens in the frontend. Secrets stay in `debt.txt` and the server.
 
 A backend-only change, a research briefing, or a `[POST]` does not need a studio edit.
