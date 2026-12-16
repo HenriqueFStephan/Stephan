@@ -77,8 +77,11 @@ const ptBR = {
   'home.cost.closing':
     'Gerenciar riscos psicossociais não é uma ação de bem-estar. É gestão de risco ocupacional, com efeito direto sobre custo, produtividade e conformidade.',
 
-  'home.norm.eyebrow': '03 — Norma',
-  'home.norm.title': 'O que diz a legislação',
+  'home.norm.eyebrow': '03 — Legislação',
+  'home.norm.title': 'Acompanhe a legislação',
+  'home.norm.lead':
+    'Entenda a legislação em vigor, e veja as últimas atualizações oficiais.',
+  'home.norm.cta': 'Ver as atualizações',
   'home.norm.citeSep': ' e ',
   'home.norm.leadPrefix': 'A ',
   'home.norm.leadSuffix':
@@ -97,6 +100,18 @@ const ptBR = {
     'A organização deve comunicar os riscos aos trabalhadores e manter a documentação disponível a trabalhadores, sindicatos e Inspeção do Trabalho.',
   'home.norm.closing':
     'A norma não indica um instrumento obrigatório. Exige método definido, critérios documentados e participação dos trabalhadores. É exatamente isso que a Stephan entrega.',
+
+  'law.title': 'Acompanhe a legislação',
+  'law.lead':
+    'O que a norma exige hoje, e o que o Ministério do Trabalho alterou na NR-1.',
+  'law.introTitle': 'O que diz a legislação',
+  'law.updatesTitle': 'Atualizações da NR-1',
+  'law.updatesLead':
+    'Marcos da norma, do texto em vigor para trás. Uma alteração nova entra aqui quando o Ministério do Trabalho a publica.',
+  'law.source': 'Texto oficial',
+  'law.checked': 'Última busca',
+  'law.newer': 'Atualização mais recente',
+  'law.older': 'Atualização anterior',
 
   'home.method.eyebrow': '04 — Método',
   'home.method.title': 'Nosso método',
@@ -962,8 +977,11 @@ export const en: Record<MsgKey, string> = {
   'home.cost.closing':
     'Managing psychosocial risks is not a wellness initiative. It is occupational risk management, with direct effect on cost, productivity, and compliance.',
 
-  'home.norm.eyebrow': '03 — Regulation',
-  'home.norm.title': 'What the law says',
+  'home.norm.eyebrow': '03 — Legislation',
+  'home.norm.title': 'Follow the legislation',
+  'home.norm.lead':
+    'Understand the legislation in force, and see the latest official updates.',
+  'home.norm.cta': 'See the updates',
   'home.norm.citeSep': ' and ',
   'home.norm.leadPrefix': '',
   'home.norm.leadSuffix':
@@ -982,6 +1000,18 @@ export const en: Record<MsgKey, string> = {
     'The organization must communicate risks to workers and keep documentation available to workers, unions, and the Labour Inspectorate.',
   'home.norm.closing':
     'The standard does not prescribe one mandatory instrument. It requires a defined method, documented criteria, and worker participation. That is exactly what Stephan delivers.',
+
+  'law.title': 'Follow the legislation',
+  'law.lead':
+    'What the standard requires today, and what the Ministry of Labour has changed in NR-1.',
+  'law.introTitle': 'What the law says',
+  'law.updatesTitle': 'NR-1 updates',
+  'law.updatesLead':
+    'Milestones of the standard, from the text in force back. A new change is added here when the Ministry of Labour publishes it.',
+  'law.source': 'Official text',
+  'law.checked': 'Last check',
+  'law.newer': 'Newer update',
+  'law.older': 'Older update',
 
   'home.method.eyebrow': '04 — Method',
   'home.method.title': 'Our method',

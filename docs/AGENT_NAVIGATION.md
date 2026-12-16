@@ -18,10 +18,11 @@
 | `backend/app/db/schema.sql` | PostgreSQL schema for the HSE campaign. |
 | `docs/TOOL.md` | `/tool` campaign: anonymity, upload formats, local and Lightsail PostgreSQL. |
 | `frontend/src/app/features/modeloq/` | `/modeloq`. UNICAMP revalidation: the study consent term, Anexo B, then the HSE-IT items. Hidden from the header. Posts nothing. |
+| `frontend/src/app/features/legislation/` | `/legislacao`. The home legislation copy, then the NR-1 chronology in `law-updates.json`. A weekly run appends a real amendment; a week with none leaves the page as it is. |
 | `docs/COMPANY_PORTAL.md` | Demo account, simulated forms, and the plan for real data. |
 | `backend/app/services/results_export.py` | The Excel download of a round or of all rounds (`GET /company/results/export`, admin per company at `/company/accounts/{slug}/results/export`). Aggregate sheets built on `overview_for_round`, plus an anonymous `Respostas` sheet with each form's raw marks (`Perguntas` is its legend). Formula-safe text cells. See `docs/COMPANY_PORTAL.md`. |
 | `backend/app/core/config.py` | Settings from `debt.txt` / `backend/.env`. |
-| `.github/workflows/` | Lightsail deploy, weekly law report, issue solver. |
+| `.github/workflows/` | Lightsail deploy, weekly NR-1 check, legislation page, public link check, issue solver. |
 | `docs/NFSE.md` | National service invoice: tags, Simples Nacional, Fator R, and what emission still needs. |
 | `docs/research/` | Destination for `[POST]` briefings. |
 

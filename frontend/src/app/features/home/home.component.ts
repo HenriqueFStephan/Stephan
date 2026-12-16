@@ -4,10 +4,6 @@ import { RouterLink } from '@angular/router';
 
 import { TranslatePipe } from '../../core/i18n';
 
-/** Canonical NR-1 PDF (chapter 1.5 citations on the home page). */
-export const NR1_NORM_PDF_URL =
-  'https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/nr-01-atualizada-2025-i-3.pdf';
-
 /** Research trajectory citations (home research section, issue #20). */
 export const HOME_RESEARCH_LINKS = {
   thesis: 'https://repositorio.unicamp.br/acervo/detalhe/947379',
@@ -16,11 +12,6 @@ export const HOME_RESEARCH_LINKS = {
     'https://www.rbmt.org.br/details/292/pt-BR/burnout-e-a-organizacao-do-trabalho-na-enfermagem',
   site: 'https://www.renatasobralpsicologa.com.br',
 } as const;
-
-type NormItem = {
-  bodyKey: string;
-  cites: readonly string[];
-};
 
 type MethodStep = {
   index: string;
@@ -58,17 +49,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     3: 'https://www.anamt.org.br/portal/2026/01/27/levantamento-anamt-com-dados-oficiais-do-inss-revela-crescimento-dos-afastamentos-decorrentes-de-problemas-de-saude-mental-entre-2023-e-2025/',
   } as const;
   readonly gains = [1, 2, 3, 4, 5, 6] as const;
-  readonly nr1NormPdfUrl = NR1_NORM_PDF_URL;
   readonly researchLinks = HOME_RESEARCH_LINKS;
-
-  readonly normItems: readonly NormItem[] = [
-    { bodyKey: 'home.norm.item.1.body', cites: ['1.5.3.1.4º'] },
-    { bodyKey: 'home.norm.item.2.body', cites: ['1.5.3.2.1'] },
-    { bodyKey: 'home.norm.item.3.body', cites: ['1.5.4.4.2.1', '1.5.4.4.2.2'] },
-    { bodyKey: 'home.norm.item.4.body', cites: ['1.5.7.1', '1.5.7.3.2º'] },
-    { bodyKey: 'home.norm.item.5.body', cites: ['1.5.5.2'] },
-    { bodyKey: 'home.norm.item.6.body', cites: ['1.5.3.3', '1.5.7.2.1'] },
-  ];
   readonly deliverables = [1, 2, 3, 4, 5, 6] as const;
   readonly diffReasons = [1, 2] as const;
   readonly diffReturns = [1, 2, 3, 4] as const;

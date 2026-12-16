@@ -15,6 +15,6 @@ browser  →  nginx on Lightsail (Angular)  →  /api/v1/* proxy  →  FastAPI (
 | `/tool` | Local reading with no token. With `?t=`, the campaign form for that invitation. |
 | `/modeloq` | UNICAMP revalidation. That study's consent term, Anexo B, then the same 35 items as `/tool`. Not a company campaign and not stored. |
 | PostgreSQL | HSE campaign only. Same machine as the API, `127.0.0.1` only. `DATABASE_URL` in `debt.txt`. Not a Lightsail managed database. |
-| `.github/workflows/` | Lightsail deploy, weekly law report, issue solver. |
+| `.github/workflows/` | Lightsail deploy, weekly NR-1 check, legislation page, public link check, issue solver. |
 
 CORS allows `FRONTEND_URL`, `http://localhost:4200`, and `https://stephan.net.br`. Production traffic stays same-origin through nginx on Lightsail, so the browser does not need CORS for `/api/v1`.

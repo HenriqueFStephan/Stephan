@@ -36,12 +36,12 @@ CURSOR_API_BASE = "https://api.cursor.com/v1"
 MAX_LAUNCH_ATTEMPTS = 5
 MAX_RETRY_WAIT_SECONDS = 180
 DEFAULT_RETRY_WAIT_SECONDS = 60
-SKIP_LABELS = frozenset({"research", "[research]", "law-research"})
+SKIP_LABELS = frozenset({"research", "[research]", "law-research", "link-check"})
 RESEARCH_TITLE_MARKER = "[research]"
 RESEARCH_LABEL = "research"
 SOLVE_LABEL = "solve"
 LAW_RESEARCH_LABEL = "law-research"
-LAW_RESEARCH_TITLE_MARKER = "nr-1 welfare"
+LAW_RESEARCH_TITLE_MARKERS = ("nr-1 welfare", "nr-1 update")
 CORRECTION_PREFIX = "[CORRECTION]"
 POST_PREFIX = "[POST]"
 TRIGGERS = ("solve", "correction", "post")
@@ -240,8 +240,8 @@ def skip_reason(issue: Issue, *, trigger: str = "solve") -> str | None:
     title_lower = issue.title.lower()
     if RESEARCH_TITLE_MARKER in title_lower:
         return "title marker [RESEARCH]"
-    if LAW_RESEARCH_TITLE_MARKER in title_lower:
-        return "title marker NR-1 Welfare"
+    if any(marker in title_lower for marker in LAW_RESEARCH_TITLE_MARKERS):
+        return "title marker NR-1 update"
     if SOLVE_LABEL not in labels:
         return f"missing `{SOLVE_LABEL}` label"
     return None
@@ -294,7 +294,9 @@ def stamp_research_label(repo: str, issue: Issue, headers: dict[str, str]) -> No
     if RESEARCH_LABEL in {label.strip().lower() for label in issue.labels}:
         return
     title_lower = issue.title.lower()
-    if RESEARCH_TITLE_MARKER not in title_lower and LAW_RESEARCH_TITLE_MARKER not in title_lower:
+    if RESEARCH_TITLE_MARKER not in title_lower and not any(
+        marker in title_lower for marker in LAW_RESEARCH_TITLE_MARKERS
+    ):
         return
     try:
         ensure_research_label(repo, headers)

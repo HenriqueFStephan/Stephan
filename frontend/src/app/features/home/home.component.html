@@ -69,33 +69,17 @@
   </div>
 </section>
 
-<section class="section" id="norma">
-  <h2>{{ 'home.norm.title' | t }}</h2>
-  <p class="intro">
-    {{ 'home.norm.leadPrefix' | t
-    }}<a
-      class="norm-link"
-      [href]="nr1NormPdfUrl"
-      target="_blank"
-      rel="noopener noreferrer"
-      >NR-1</a
-    >{{ 'home.norm.leadSuffix' | t }}
-  </p>
-  <ol class="norm">
-    <li *ngFor="let item of normItems">
-      {{ item.bodyKey | t }}
-      (<ng-container *ngFor="let cite of item.cites; let last = last"
-        ><a
-          class="norm-link"
-          [href]="nr1NormPdfUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          >{{ cite }}</a
-        ><ng-container *ngIf="!last">{{ 'home.norm.citeSep' | t }}</ng-container></ng-container
-      >)
-    </li>
-  </ol>
-  <p class="closing">{{ 'home.norm.closing' | t }}</p>
+<section class="section section--law" id="norma">
+  <div class="law-band">
+    <h2>{{ 'home.norm.title' | t }}</h2>
+    <div class="law-band__aside">
+      <p class="intro">{{ 'home.norm.lead' | t }}</p>
+      <a class="button" routerLink="/legislacao">{{ 'home.norm.cta' | t }}</a>
+    </div>
+    <div class="law-band__mark" aria-hidden="true">
+      <img src="assets/brand/nr1-sheets.svg" alt="" />
+    </div>
+  </div>
 </section>
 
 <section class="section method" id="metodo">

@@ -1,0 +1,135 @@
+<article class="page">
+  <header class="mast">
+    <h1>{{ 'law.title' | t }}</h1>
+    <div class="mast__aside">
+      <p class="lead">{{ 'law.lead' | t }}</p>
+      <a class="button" routerLink="/legislacao" fragment="atualizacoes">{{ 'home.norm.cta' | t }}</a>
+    </div>
+    <div class="mast__mark" aria-hidden="true">
+      <img src="assets/brand/nr1-sheets.svg" alt="" />
+    </div>
+  </header>
+
+  <div class="sheet">
+  <section>
+    <h2>{{ 'law.introTitle' | t }}</h2>
+    <p class="intro">
+      {{ 'home.norm.leadPrefix' | t
+      }}<a class="source" [href]="nr1NormPdfUrl" target="_blank" rel="noopener noreferrer">NR-1</a
+      >{{ 'home.norm.leadSuffix' | t }}
+    </p>
+    <ol class="norm">
+      <li *ngFor="let item of normItems">
+        <p>{{ item.bodyKey | t }}</p>
+        <div class="norm__cites">
+          <a
+            class="cite"
+            *ngFor="let cite of item.cites"
+            [href]="sectionUrl(cite)"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ cite.label }}</a
+          >
+        </div>
+      </li>
+    </ol>
+    <p class="closing">{{ 'home.norm.closing' | t }}</p>
+  </section>
+
+  </div>
+
+  <section class="updates" id="atualizacoes">
+    <div class="updates__layout">
+      <div class="updates__head">
+        <h2>{{ 'law.updatesTitle' | t }}</h2>
+        <p class="intro">{{ 'law.updatesLead' | t }}</p>
+      </div>
+      <div class="wheel-frame">
+      <p class="wheel__checked" *ngIf="checked">
+        <span>{{ 'law.checked' | t }}</span>
+        <time [attr.datetime]="checked">{{ checkedWhen.lead }}<br />{{ checkedWhen.year }}</time>
+      </p>
+      <div
+        class="wheel"
+        #wheel
+        tabindex="0"
+        role="region"
+        [class.is-dragging]="dragging"
+        [attr.aria-label]="'law.updatesTitle' | t"
+        (keydown)="onKeydown($event)"
+        (pointerdown)="onPointerDown($event)"
+        (pointermove)="onPointerMove($event)"
+        (pointerup)="onPointerUp($event)"
+        (pointercancel)="onPointerUp($event)"
+      >
+        <div class="wheel__arc" #arc aria-hidden="true"></div>
+        <ol class="wheel__list">
+          <li
+            *ngFor="let item of updates; let i = index; trackBy: trackUpdate"
+            #entry
+            class="wheel__item"
+            [id]="'update-' + item.id"
+            [attr.data-index]="i"
+            [class.is-selected]="i === selected"
+            [attr.aria-current]="i === selected ? 'true' : null"
+          >
+            <time [attr.datetime]="item.date">{{ formatDate(item.date) }}</time>
+            <span class="wheel__dot" aria-hidden="true"></span>
+            <div class="wheel__body">
+              <h3>{{ copy(item, 'title') }}</h3>
+              <p>{{ copy(item, 'body') }}</p>
+            </div>
+            <a
+              class="cite"
+              [href]="item.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              [attr.tabindex]="i === selected ? null : -1"
+              [attr.aria-hidden]="i === selected ? null : true"
+              >{{ 'law.source' | t }}</a
+            >
+          </li>
+        </ol>
+      </div>
+      <div class="wheel-nav">
+        <button
+          type="button"
+          class="wheel-nav__btn"
+          (click)="step(-1)"
+          [disabled]="selected === 0"
+          [attr.aria-label]="'law.newer' | t"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M3.5 10.2 8 5.8l4.5 4.4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="wheel-nav__btn"
+          (click)="step(1)"
+          [disabled]="selected === updates.length - 1"
+          [attr.aria-label]="'law.older' | t"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M3.5 5.8 8 10.2l4.5-4.4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
+      </div>
+    </div>
+  </section>
+</article>

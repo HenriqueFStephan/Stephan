@@ -1,0 +1,42 @@
+name: "🔗 PUBLIC LINKS"
+
+run-name: "🔗 PUBLIC LINKS"
+
+# Diagram: docs/workflows/link-check.md
+# Runs after the weekly NR-1 check. Opens an issue only when a link
+# displayed on the site does not respond.
+
+on:
+  workflow_run:
+    workflows: ["🔬 WEEKLY LAW REPORT"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: public-links
+  cancel-in-progress: false
+
+jobs:
+  check-links:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'cancelled' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check displayed external links
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: python scripts/check_public_links.py --repo "$REPO"

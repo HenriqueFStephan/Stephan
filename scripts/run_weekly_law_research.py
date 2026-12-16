@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """
-Launch a Cursor cloud agent that gathers recent official and peer-reviewed sources on Brazil's NR-1 psychosocial risks and anonymous employee welfare questionnaires.
+Launch a Cursor cloud agent that looks for a relevant official change to Brazil's NR-1.
 
-Coverage spans the updated NR-1, MTE guides, LGPD limits on worker questionnaires,
-and related occupational-health literature. Only verifiable sources from the past
-month that are not already in agents/data/discovered_sources.json survive the filter;
-the surviving links are published as a GitHub issue titled
-"[RESEARCH] NR-1 Welfare {date}".
+A portaria or republication that changes the text or the date it takes effect can
+survive, and so can a Supreme Court decision that suspends, restores, or limits
+sanctions under NR-1. Guides, Q&A, manuals, and procedural steps that do not change
+the text or the sanctions do not. A week with nothing of that kind publishes
+nothing: no issue and no page entry.
+Accepted items that are not already in agents/data/discovered_sources.json become
+a GitHub issue titled "[RESEARCH] NR-1 update {date}" and a page_updates.json
+the legislation page can append.
 """
 
 from __future__ import annotations
@@ -51,22 +54,26 @@ DEFAULT_MAX_AGE_DAYS = 31
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CATALOG_PATH = REPO_ROOT / "agents" / "data" / "discovered_sources.json"
 RESEARCH_CLEANUP_LABELS = frozenset({"research", "law-research"})
-RESEARCH_CLEANUP_TITLE_MARKERS = ("[research]", "nr-1 welfare")
+RESEARCH_CLEANUP_TITLE_MARKERS = ("[research]", "nr-1 welfare", "nr-1 update")
 
 TERMINAL_STATUSES = {"FINISHED", "ERROR", "CANCELLED", "EXPIRED"}
 
 RESEARCH_TOPICS = [
-    "NR-1 chapter 1.5 and Portaria MTE 1.419/2024 on psychosocial occupational risks",
-    "Later MTE portarias, guides, and Q&A on GRO/PGR and the May 2026 enforcement window",
-    "Anonymous workplace questionnaires: when they are allowed, and when they are not required",
-    "LGPD limits on worker health data and psychosocial survey answers",
-    "Peer-reviewed methods for assessing work-related psychosocial risk factors",
+    "A new portaria, or a republication in the Diário Oficial, that amends the text of NR-1",
+    "A portaria that changes the date on which an NR-1 wording takes effect",
+    "A decision of the Supremo Tribunal Federal that suspends, restores, or limits sanctions under NR-1",
 ]
 
 OFFICIAL_HOSTS = {
     "gov.br",
     "planalto.gov.br",
     "in.gov.br",
+    "stf.jus.br",
+}
+
+ACCEPTED_PUBLICATION_TYPES = {
+    "official-norm",
+    "official-ruling",
 }
 
 OFFICIAL_TYPES = {
@@ -162,6 +169,10 @@ class Paper:
     confidence: float = 0.0
     summary: str = ""
     published: date | None = None
+    page_title_pt: str = ""
+    page_body_pt: str = ""
+    page_title_en: str = ""
+    page_body_en: str = ""
 
     def dedupe_key(self) -> str:
         if self.doi:
@@ -281,35 +292,40 @@ def build_prompt(
 
     return textwrap.dedent(
         f"""
-        You are a research librarian building the "Weekly Law Report {date_str}" digest
-        for an anonymous employee welfare questionnaire product in Brazil.
+        You are checking whether Brazil's NR-1 itself changed in the past month.
+        The report date is {date_str}.
 
-        Goal: find the most recent official instruments and peer-reviewed literature
-        about psychosocial occupational risk management and anonymous worker
-        questionnaires, across these areas:
+        Look only for these:
 {topics}
 
-        Hard requirements — a source is only eligible if ALL of these hold:
-        - It is either (a) an official Brazilian instrument or guidance
-          (NR, Portaria, Diário Oficial, MTE guide or Q&A on gov.br / planalto.gov.br /
-          in.gov.br; set publication_type to official-norm, official-guide, or official-qa
-          and peer_reviewed to false) or (b) a peer-reviewed journal article.
-        - Preprints, theses, patents, vendor blogs, press releases, conference abstracts
-          and news articles are NOT eligible.
-        - A journal article needs a resolvable DOI or a canonical publisher/index link.
-          An official instrument needs its canonical gov.br, planalto.gov.br, or in.gov.br URL.
-        - You verified the record actually exists; never invent a DOI, title, article number, or link.
-        - It was published or officially updated in the past month only: on or after
-          {cutoff.isoformat()} and on or before {date_str}. Year-only dates are not acceptable.
-          If you cannot confirm a calendar date (YYYY-MM-DD) inside that window, omit the source.
+        A source is eligible only when ALL of these hold:
+        - It changes what NR-1 says, the date a wording takes effect, or whether a
+          provision of NR-1 can be used to sanction. A portaria or Diário Oficial
+          republication uses publication_type official-norm. A Supremo Tribunal
+          Federal decision uses publication_type official-ruling.
+        - peer_reviewed is false. category is nr-1-update.
+        - The canonical URL is on gov.br, planalto.gov.br, in.gov.br, or stf.jus.br.
+          It is the instrument or the court's own decision or note, not a law firm
+          note, a blog, or the general NR-1 landing page.
+        - journal is the issuing body, for example "Ministério do Trabalho e Emprego"
+          or "Supremo Tribunal Federal".
+        - You opened the record. Never invent a number, a date, or a link.
+        - It was published on or after {cutoff.isoformat()} and on or before {date_str}.
+          Year-only dates are not acceptable.
 {known_section}
-        Reliability: assign each paper a `confidence` between 0 and 1 reflecting how sure
-        you are that the record is real, peer-reviewed and correctly described. Report a low
-        confidence instead of guessing. Papers below {min_confidence} will be discarded, and
-        it is far better to return fewer papers than to return an unreliable one. Returning
-        an empty list is an acceptable outcome.
+        Do not include guides, Q&A, inspection manuals, questionnaires, LGPD commentary,
+        academic papers, committee news, or a procedural step that leaves the text and
+        the sanctions as they are. A conciliation meeting, a request for information,
+        or a pause in the case is not an update. Most weeks there is nothing to report.
+        An empty papers list is the correct result. Do not fill the list to look
+        productive, and do not promote a minor note into an update.
 
-        Return at most {max_papers} papers.
+        Reliability: confidence is between 0 and 1. Report a low confidence instead of
+        guessing. Items below {min_confidence} are discarded. Return at most {max_papers}.
+
+        For each item, write the public page text in Portuguese and in English.
+        Two sentences. Name the instrument and what it changed in NR-1. Do not add
+        an article number you did not read in the source.
 
         Output format — reply with a single fenced ```json block and nothing else:
 
@@ -318,18 +334,22 @@ def build_prompt(
           "generated_for": "{date_str}",
           "papers": [
             {{
-              "title": "Full paper title",
-              "authors": "First Author et al.",
-              "journal": "Journal name",
+              "title": "Portaria MTE nº 000, de 1º de janeiro de 2026",
+              "authors": "",
+              "journal": "Ministério do Trabalho e Emprego",
               "year": 2026,
-              "published": "2026-09-01",
-              "doi": "10.1000/example",
-              "url": "https://doi.org/10.1000/example",
-              "category": "nr-1 | psychosocial | anonymity-lgpd | inspection | methods",
-              "publication_type": "journal-article | official-norm | official-guide | official-qa",
-              "peer_reviewed": true,
+              "published": "2026-01-01",
+              "doi": "",
+              "url": "https://www.in.gov.br/example",
+              "category": "nr-1-update",
+              "publication_type": "official-norm",
+              "peer_reviewed": false,
               "confidence": 0.93,
-              "summary": "One or two sentences on the finding and why it matters."
+              "summary": "One sentence on what the instrument changes in NR-1.",
+              "page_title_pt": "Portaria MTE nº 000/2026",
+              "page_body_pt": "Duas frases sobre o que a portaria altera na NR-1.",
+              "page_title_en": "MTE Ordinance No. 000/2026",
+              "page_body_en": "Two sentences on what the ordinance changes in NR-1."
             }}
           ]
         }}
@@ -497,6 +517,10 @@ def parse_papers(payload: dict[str, Any]) -> list[Paper]:
                 confidence=_coerce_confidence(raw.get("confidence")),
                 summary=str(raw.get("summary") or "").strip(),
                 published=published,
+                page_title_pt=str(raw.get("page_title_pt") or "").strip(),
+                page_body_pt=str(raw.get("page_body_pt") or "").strip(),
+                page_title_en=str(raw.get("page_title_en") or "").strip(),
+                page_body_en=str(raw.get("page_body_en") or "").strip(),
             )
         )
     return papers
@@ -520,22 +544,35 @@ def rejection_reason(
     if not re.match(r"^https?://", paper.url, flags=re.IGNORECASE):
         return "link is not a valid http(s) URL"
     host = url_host(paper.url)
-    official = paper.publication_type in OFFICIAL_TYPES or host_matches(host, OFFICIAL_HOSTS)
     if host_matches(host, PREPRINT_HOSTS):
         return f"hosted on preprint/repository domain '{host}'"
-    if official:
-        if not paper.journal:
-            return "missing issuing body"
-    else:
-        if not paper.peer_reviewed:
-            return "not flagged as peer-reviewed"
-        if paper.publication_type in NON_PEER_REVIEWED_TYPES:
-            return f"publication type '{paper.publication_type}' is not peer-reviewed"
-        if not paper.journal:
-            return "missing journal name"
-        has_valid_doi = bool(paper.doi) and bool(DOI_PATTERN.match(paper.doi))
-        if not has_valid_doi and not host_matches(host, SCHOLARLY_HOSTS):
-            return f"no valid DOI and '{host}' is not a recognised scholarly domain"
+    if paper.publication_type not in ACCEPTED_PUBLICATION_TYPES:
+        return "not an official amendment of NR-1"
+    if paper.category != "nr-1-update":
+        return "not marked as an NR-1 update"
+    if not host_matches(host, OFFICIAL_HOSTS):
+        return f"official text is not on an official domain ('{host}')"
+    if not paper.journal:
+        return "missing issuing body"
+    mentioned = " ".join(
+        (
+            paper.title,
+            paper.summary,
+            paper.page_title_pt,
+            paper.page_title_en,
+            paper.page_body_pt,
+            paper.page_body_en,
+        )
+    )
+    if not re.search(r"nr[\s-]*0?1", mentioned, flags=re.IGNORECASE):
+        return "does not concern NR-1"
+    missing_page = [
+        name
+        for name in ("page_title_pt", "page_body_pt", "page_title_en", "page_body_en")
+        if not str(getattr(paper, name) or "").strip()
+    ]
+    if missing_page:
+        return "missing the public page text (" + ", ".join(missing_page) + ")"
 
     if paper.confidence < min_confidence:
         return f"confidence {paper.confidence:.2f} below threshold {min_confidence:.2f}"
@@ -680,12 +717,13 @@ def render_summary(date_str: str, outcome: FilterOutcome, *, agent_url: str = ""
 
 
 def issue_title(date_str: str) -> str:
-    return f"[RESEARCH] NR-1 Welfare {date_str}"
+    return f"[RESEARCH] NR-1 update {date_str}"
 
 
 def issue_title_candidates(date_str: str) -> list[str]:
     """Current and legacy titles so re-runs stay idempotent after the prefix change."""
     return [
+        f"[RESEARCH] NR-1 update {date_str}",
         f"[RESEARCH] NR-1 Welfare {date_str}",
         f"NR-1 Welfare {date_str}",
     ]
@@ -716,7 +754,7 @@ def ensure_issue_labels(repo: str, github_token: str, labels: list[str]) -> None
         description = (
             "Research note for the team — not a coding task for the issue solver"
             if name.strip().lower() == "research"
-            else "NR-1 welfare research digest"
+            else "NR-1 update, not a coding task"
         )
         _http_json(
             "POST",
@@ -912,6 +950,19 @@ def close_stale_research_issues(
     return closed
 
 
+def page_update_from_paper(paper: Paper) -> dict[str, Any]:
+    """One legislation-page entry. Accepted papers already carry both languages."""
+    slug = normalize_url(paper.url).replace("/", "-")[:80].strip("-") or "nr-1-update"
+    published = paper.published.isoformat() if paper.published else ""
+    return {
+        "id": f"{published}-{slug}" if published else slug,
+        "date": published,
+        "url": paper.url,
+        "pt": {"title": paper.page_title_pt, "body": paper.page_body_pt},
+        "en": {"title": paper.page_title_en, "body": paper.page_body_en},
+    }
+
+
 def write_outputs(
     *,
     date_str: str,
@@ -940,6 +991,14 @@ def write_outputs(
     }
     (output_dir / f"{date_str}_law_research.json").write_text(
         json.dumps(payload, indent=2), encoding="utf-8"
+    )
+    page_updates = {
+        "generated_for": date_str,
+        "updates": [page_update_from_paper(paper) for paper in outcome.accepted],
+    }
+    (output_dir / "page_updates.json").write_text(
+        json.dumps(page_updates, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
     )
     log(f"Wrote report files to {output_dir}")
 
@@ -1212,7 +1271,7 @@ def main() -> int:
     if not outcome.accepted:
         # Requirement: publish links only when they are reliable. An empty digest
         # would be noise, so no issue is opened today.
-        log("No reliable papers today; skipping issue creation.")
+        log("No NR-1 update today; skipping issue creation.")
         return 0
 
     github_token = os.environ.get("GITHUB_TOKEN")

@@ -3,8 +3,7 @@ name: "🔬 WEEKLY LAW REPORT"
 run-name: "🔬 WEEKLY LAW REPORT${{ inputs.date && format(' ({0})', inputs.date) || '' }}"
 
 # Diagram: docs/workflows/weekly-law-report.md
-# Gathers official and peer-reviewed sources on NR-1 psychosocial risks
-# and anonymous employee welfare questionnaires.
+# Looks for an official amendment of NR-1. A week with none publishes nothing.
 
 on:
   schedule:
@@ -100,7 +99,7 @@ jobs:
           echo "cleanup_only=$CLEANUP_ONLY" >> "$GITHUB_OUTPUT"
           echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
 
-      - name: Gather NR-1 and questionnaire sources
+      - name: Look for an NR-1 amendment
         env:
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -145,7 +144,7 @@ jobs:
         if: always() && steps.params.outputs.dry_run != 'true' && steps.params.outputs.cleanup_only != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: weekly-law-report-${{ steps.params.outputs.date }}
+          name: weekly-law-report
           path: agents/output/law_research/
           if-no-files-found: warn
           retention-days: 90

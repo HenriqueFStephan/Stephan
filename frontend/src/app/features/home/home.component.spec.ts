@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { I18nService } from '../../core/i18n';
-import { HomeComponent, HOME_RESEARCH_LINKS, NR1_NORM_PDF_URL } from './home.component';
+import { HomeComponent, HOME_RESEARCH_LINKS } from './home.component';
 
 describe('HomeComponent', () => {
   let fixture: ComponentFixture<HomeComponent>;
@@ -81,22 +81,17 @@ describe('HomeComponent', () => {
     expect(titles).toEqual(['HSE-IT', 'Leitura estatística', 'Grupo focal']);
   });
 
-  it('links NR-1 and norm citations to the official PDF (issue #13)', () => {
+  it('shows the legislation band and sends the reader to the updates page', () => {
     const root = fixture.nativeElement as HTMLElement;
-    const normSection = root.querySelector('#norma');
-    expect(normSection).not.toBeNull();
+    const band = root.querySelector('#norma');
+    expect(band?.classList.contains('section--law')).toBe(true);
+    expect(band?.querySelector('h2')?.textContent?.trim()).toBe('Acompanhe a legislação');
+    expect(band?.textContent).toContain('Entenda a legislação em vigor');
+    expect(band?.querySelector('ol')).toBeNull();
 
-    const leadLink = normSection?.querySelector('.intro .norm-link');
-    expect(leadLink?.textContent?.trim()).toBe('NR-1');
-    expect(leadLink?.getAttribute('href')).toBe(NR1_NORM_PDF_URL);
-    expect(leadLink?.getAttribute('target')).toBe('_blank');
-
-    const citeLinks = normSection?.querySelectorAll('.norm .norm-link') ?? [];
-    expect(citeLinks.length).toBe(9);
-    citeLinks.forEach((anchor) => {
-      expect(anchor.getAttribute('href')).toBe(NR1_NORM_PDF_URL);
-    });
-    expect(citeLinks[0]?.textContent?.trim()).toBe('1.5.3.1.4º');
+    const button = band?.querySelector('a.button');
+    expect(button?.textContent?.trim()).toBe('Ver as atualizações');
+    expect(button?.getAttribute('href')).toBe('/legislacao');
   });
 
   it('leaves the people and contact form sections off the home page', () => {

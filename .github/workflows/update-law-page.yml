@@ -1,0 +1,72 @@
+name: "📘 LAW PAGE"
+
+run-name: "📘 LAW PAGE"
+
+# Diagram: docs/workflows/law-page.md
+# Runs after the weekly NR-1 check. Appends a real amendment to the
+# legislation page and always records the date of the check.
+
+on:
+  workflow_run:
+    workflows: ["🔬 WEEKLY LAW REPORT"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: law-page
+  cancel-in-progress: false
+
+jobs:
+  update-page:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download the weekly report
+        id: report
+        if: github.event_name == 'workflow_run'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: weekly-law-report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Append an NR-1 update when there is one
+        id: apply
+        run: |
+          INCOMING="page_updates.json"
+          if [ ! -f "$INCOMING" ]; then
+            INCOMING="$(find . -name page_updates.json -print -quit)"
+          fi
+          if [ -z "$INCOMING" ] || [ ! -f "$INCOMING" ]; then
+            echo "No report to apply."
+            exit 0
+          fi
+          python scripts/apply_law_page.py --incoming "$INCOMING"
+
+      - name: Commit the legislation page
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/src/app/features/legislation/law-updates.json
+          if git diff --cached --quiet; then
+            echo "Legislation page unchanged."
+            exit 0
+          fi
+          git commit -m "chore: record the weekly NR-1 check on the legislation page"
+          git pull --rebase origin main
+          git push origin HEAD:main

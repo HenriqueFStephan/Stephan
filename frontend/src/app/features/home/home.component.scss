@@ -98,8 +98,7 @@
 }
 
 .button:focus-visible,
-.docket a:focus-visible,
-.norm-link:focus-visible {
+.docket a:focus-visible {
   outline: 2px solid #f7f4ec;
   outline-offset: 3px;
 }
@@ -162,6 +161,64 @@ h3 {
 .closing {
   margin: 1.75rem 0 0;
   color: $color-text;
+}
+
+.section--law {
+  background: $color-bg;
+  color: #f7f4ec;
+  padding: 1.5rem 8vw 3.75rem;
+  overflow: visible;
+}
+
+.law-band {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) max-content;
+  gap: 1.5rem 2.5rem;
+  align-items: center;
+  background: $color-bg-dark;
+  padding: 3.6rem 14.5rem 3.6rem 3.4rem;
+}
+
+.section--law h2 {
+  max-width: 13ch;
+  margin: 0;
+  color: #f7f4ec;
+  font-size: clamp(2.8rem, 4.2vw, 4.5rem);
+  letter-spacing: -0.04em;
+  position: relative;
+  z-index: 1;
+}
+
+.law-band__mark {
+  position: absolute;
+  right: -3.25rem;
+  bottom: -2.6rem;
+  width: 17.5rem;
+  margin: 0;
+  pointer-events: none;
+}
+
+.law-band__mark img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.law-band__aside {
+  position: relative;
+  z-index: 1;
+  width: max-content;
+  max-width: 22rem;
+}
+
+.section--law .intro {
+  margin: 0 0 1.2rem;
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid rgba(215, 228, 236, 0.4);
+  max-width: 36ch;
+  color: #d7e4ec;
+  font-size: 1.12rem;
 }
 
 .section--about {
@@ -256,7 +313,6 @@ h3 {
 
 .dimensions,
 .gains,
-.norm,
 .thread,
 .deliverables {
   list-style: none;
@@ -373,30 +429,6 @@ h3 {
 .gains h4 {
   margin: 0 0 0.2rem;
   font-size: 1.2rem;
-}
-
-.norm {
-  max-width: 66ch;
-  color: $color-text-muted;
-}
-
-.norm li + li {
-  margin-top: 0.95rem;
-}
-
-.norm-link {
-  color: $color-primary;
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-  text-decoration-thickness: 1px;
-}
-
-.norm-link:hover {
-  color: $color-text;
-}
-
-.section .norm-link:focus-visible {
-  outline-color: $color-primary;
 }
 
 .thread__segment {
@@ -542,6 +574,18 @@ h3 {
   }
 }
 
+@media (max-width: 1100px) {
+  .law-band {
+    padding-right: 11.5rem;
+  }
+
+  .law-band__mark {
+    width: 14rem;
+    right: -2.15rem;
+    bottom: -1.9rem;
+  }
+}
+
 @media (max-width: 800px) {
   .hero {
     grid-template-columns: 1fr;
@@ -589,6 +633,38 @@ h3 {
 
   .section {
     padding: 3.25rem 1.25rem;
+  }
+
+  .section--law {
+    padding: 1.15rem 1.25rem 2rem;
+  }
+
+  .law-band {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "title title"
+      "aside mark";
+    align-items: end;
+    gap: 1.25rem 0.75rem;
+    padding: 1.7rem 1.15rem 1.35rem 1.35rem;
+  }
+
+  .section--law h2 {
+    grid-area: title;
+    font-size: clamp(2.6rem, 11vw, 3.5rem);
+  }
+
+  .law-band__aside {
+    grid-area: aside;
+    width: auto;
+    padding-right: 0.5rem;
+  }
+
+  .law-band__mark {
+    grid-area: mark;
+    position: static;
+    width: 7.25rem;
+    margin: 0 -0.35rem -0.85rem 0;
   }
 
   .measure {

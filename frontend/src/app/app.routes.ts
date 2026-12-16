@@ -28,6 +28,11 @@ export const routes: Routes = [
       import('./features/company/company.component').then((m) => m.CompanyComponent),
   },
   {
+    path: 'legislacao',
+    loadComponent: () =>
+      import('./features/legislation/legislation.component').then((m) => m.LegislationComponent),
+  },
+  {
     path: 'contato',
     loadComponent: () =>
       import('./features/contact/contact.component').then((m) => m.ContactComponent),
