@@ -21,6 +21,15 @@ type MethodStep = {
   bodyKey: string;
 };
 
+/** Illustrative HSE-IT means on the 1–5 scale (higher is more favourable). Not a client result. */
+const DIMENSION_READINGS: readonly (readonly number[])[] = [
+  [3.35, 3.72, 3.68, 3.91, 4.05, 4.34, 3.22],
+  [2.35, 3.22, 3.41, 3.76, 3.88, 4.15, 2.42],
+  [3.08, 3.51, 2.48, 3.86, 3.7, 4.24, 2.55],
+  [2.92, 3.28, 3.18, 3.05, 2.52, 4.08, 2.98],
+  [2.58, 2.42, 3.48, 3.82, 3.96, 4.18, 2.84],
+];
+
 @Component({
   selector: 'app-home',
   standalone: true,
@@ -29,13 +38,24 @@ type MethodStep = {
   styleUrls: ['./home.component.scss'],
 })
 export class HomeComponent implements OnInit, OnDestroy {
+  private readingTimer: ReturnType<typeof setInterval> | undefined;
+  readingIndex = 0;
+
   ngOnInit(): void {
     if (typeof document !== 'undefined') {
       document.documentElement.dataset['page'] = 'landing';
     }
+    if (typeof window !== 'undefined') {
+      this.readingTimer = setInterval(() => {
+        this.readingIndex = (this.readingIndex + 1) % DIMENSION_READINGS.length;
+      }, 3000);
+    }
   }
 
   ngOnDestroy(): void {
+    if (this.readingTimer !== undefined) {
+      clearInterval(this.readingTimer);
+    }
     if (typeof document !== 'undefined') {
       delete document.documentElement.dataset['page'];
     }
@@ -77,6 +97,22 @@ export class HomeComponent implements OnInit, OnDestroy {
       bodyKey: 'home.method.step3.body',
     },
   ];
+
+  get readingPoints(): string {
+    return this.readingVertices.map((vertex) => `${vertex.x},${vertex.y}`).join(' ');
+  }
+
+  get readingVertices(): { x: string; y: string }[] {
+    const scores = DIMENSION_READINGS[this.readingIndex];
+    return scores.map((score, index) => {
+      const radius = ((score - 1) / 4) * 80;
+      const angle = -Math.PI / 2 + (index * 2 * Math.PI) / scores.length;
+      return {
+        x: (100 + radius * Math.cos(angle)).toFixed(2),
+        y: (100 + radius * Math.sin(angle)).toFixed(2),
+      };
+    });
+  }
 
   dimensionKey(index: number, field: 'title' | 'body'): string {
     return `home.dim.${index}.${field}`;

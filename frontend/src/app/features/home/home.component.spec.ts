@@ -70,6 +70,16 @@ describe('HomeComponent', () => {
 
   it('lists seven HSE dimensions and three method steps', () => {
     const root = fixture.nativeElement as HTMLElement;
+    const titleLines = Array.from(
+      root.querySelectorAll('#conceito .dimensions-title span'),
+    ).map((node) => node.textContent?.trim());
+    expect(titleLines).toEqual(['As sete', 'dimensões', 'avaliadas']);
+    expect(root.querySelector('#conceito .dimensions-lead')?.textContent?.trim()).toBe(
+      'Os resultados são separados em sete dimensões que guiam os resultados e soluções',
+    );
+    expect(root.querySelector('#conceito .radar__caption')).toBeNull();
+    expect(root.querySelector('#conceito .radar__reading')).not.toBeNull();
+    expect(root.querySelector('#conceito .radar__star')).toBeNull();
     expect(root.querySelectorAll('#conceito .dimensions li').length).toBe(7);
 
     const segments = root.querySelectorAll('#metodo .thread__segment');

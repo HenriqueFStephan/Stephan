@@ -29,13 +29,63 @@
     <p>{{ 'home.concept.p2' | t }}</p>
     <p>{{ 'home.concept.p3' | t }}</p>
   </div>
-  <h3>{{ 'home.concept.dimensionsTitle' | t }}</h3>
-  <ol class="dimensions">
-    <li *ngFor="let index of dimensions">
-      <h4>{{ dimensionKey(index, 'title') | t }}</h4>
-      <p>{{ dimensionKey(index, 'body') | t }}</p>
-    </li>
-  </ol>
+  <div class="dimensions-band">
+    <div class="dimensions-copy">
+      <h3 class="dimensions-title"><span>{{ 'home.concept.dimensionsTitle.1' | t }}</span> <span>{{ 'home.concept.dimensionsTitle.2' | t }}</span> <span>{{ 'home.concept.dimensionsTitle.3' | t }}</span></h3>
+      <p class="dimensions-lead">{{ 'home.concept.dimensionsLead' | t }}</p>
+    </div>
+    <figure class="radar">
+      <div class="radar__plot">
+        <svg class="radar__web" viewBox="0 0 200 200" aria-hidden="true">
+          <polygon
+            class="radar__field"
+            points="100.00,20.00 162.55,50.12 177.99,117.80 134.71,172.08 65.29,172.08 22.01,117.80 37.45,50.12"
+          />
+          <polygon
+            class="radar__ring"
+            points="100.00,80.00 115.64,87.53 119.50,104.45 108.68,118.02 91.32,118.02 80.50,104.45 84.36,87.53"
+          />
+          <polygon
+            class="radar__ring"
+            points="100.00,60.00 131.27,75.06 139.00,108.90 117.36,136.04 82.64,136.04 61.00,108.90 68.73,75.06"
+          />
+          <polygon
+            class="radar__ring"
+            points="100.00,40.00 146.91,62.59 158.50,113.35 126.03,154.06 73.97,154.06 41.50,113.35 53.09,62.59"
+          />
+          <polygon
+            class="radar__ring"
+            points="100.00,20.00 162.55,50.12 177.99,117.80 134.71,172.08 65.29,172.08 22.01,117.80 37.45,50.12"
+          />
+          <line class="radar__spoke" x1="100" y1="100" x2="100.00" y2="20.00" />
+          <line class="radar__spoke" x1="100" y1="100" x2="162.55" y2="50.12" />
+          <line class="radar__spoke" x1="100" y1="100" x2="177.99" y2="117.80" />
+          <line class="radar__spoke" x1="100" y1="100" x2="134.71" y2="172.08" />
+          <line class="radar__spoke" x1="100" y1="100" x2="65.29" y2="172.08" />
+          <line class="radar__spoke" x1="100" y1="100" x2="22.01" y2="117.80" />
+          <line class="radar__spoke" x1="100" y1="100" x2="37.45" y2="50.12" />
+          <polygon class="radar__reading" [attr.points]="readingPoints" />
+          <circle
+            class="radar__reading-node"
+            *ngFor="let vertex of readingVertices"
+            [attr.cx]="vertex.x"
+            [attr.cy]="vertex.y"
+            r="2.5"
+          />
+        </svg>
+        <ol class="dimensions">
+          <li *ngFor="let index of dimensions; let i = index" [style.--i]="i">
+            <div class="radar__upright">
+              <div class="radar__face">
+                <h4>{{ dimensionKey(index, 'title') | t }}</h4>
+                <p>{{ dimensionKey(index, 'body') | t }}</p>
+              </div>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </figure>
+  </div>
 </section>
 
 <section class="section section--cost" id="custo">

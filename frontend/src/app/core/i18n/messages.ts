@@ -26,7 +26,11 @@ const ptBR = {
     'Na prática, estão na divisão de tarefas, nas metas e prazos, no ritmo, no grau de autonomia, no apoio da chefia e dos colegas, na clareza do papel de cada um e na forma como as mudanças são conduzidas e comunicadas.',
   'home.concept.p3':
     'A fonte do risco está na organização do trabalho, não na pessoa. É por isso que a avaliação recai sobre as condições de trabalho, e não sobre a saúde individual de quem trabalha.',
-  'home.concept.dimensionsTitle': 'As sete dimensões avaliadas',
+  'home.concept.dimensionsTitle.1': 'As sete',
+  'home.concept.dimensionsTitle.2': 'dimensões',
+  'home.concept.dimensionsTitle.3': 'avaliadas',
+  'home.concept.dimensionsLead':
+    'Os resultados são separados em sete dimensões que guiam os resultados e soluções',
   'home.dim.1.title': 'Demandas',
   'home.dim.1.body': 'Quantidade e pressão de trabalho, prazos e ritmo exigido.',
   'home.dim.2.title': 'Controle',
@@ -926,7 +930,11 @@ export const en: Record<MsgKey, string> = {
     'In practice, they show up in how tasks are divided, in goals and deadlines, in pace, in autonomy, in support from managers and colleagues, in role clarity, and in how change is led and communicated.',
   'home.concept.p3':
     'The source of the risk is in how work is organized, not in the person. That is why assessment focuses on working conditions, not on individual health.',
-  'home.concept.dimensionsTitle': 'The seven dimensions assessed',
+  'home.concept.dimensionsTitle.1': 'The seven',
+  'home.concept.dimensionsTitle.2': 'dimensions',
+  'home.concept.dimensionsTitle.3': 'assessed',
+  'home.concept.dimensionsLead':
+    'Results are separated into seven dimensions that guide the results and the solutions',
   'home.dim.1.title': 'Demands',
   'home.dim.1.body': 'Workload volume and pressure, deadlines, and required pace.',
   'home.dim.2.title': 'Control',
